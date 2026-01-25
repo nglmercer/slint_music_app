@@ -1,0 +1,223 @@
+// MainWindow.slint - Aplicación principal completa y modular
+import { Theme } from "./Theme.slint";
+import { PlayerState } from "./PlayerState.slint";
+import { Sidebar } from "./Sidebar.slint";
+import { PlayerView } from "./PlayerView.slint";
+import { Playlist } from "./Playlist.slint";
+import { SearchView } from "./SearchView.slint";
+import { MiniPlayer } from "./MiniPlayer.slint";
+
+export component MainWindow inherits Window {
+    title: "Slint Music Player";
+    min-width: 1000px;
+    min-height: 700px;
+    background: Theme.bg-primary;
+    
+    // Propiedades locales
+    property <bool> show-mini-player: false;
+    property <bool> show-playlist: true;
+    
+    HorizontalLayout {
+        spacing: 0px;
+        
+        // Sidebar
+        Sidebar {
+            current-view: PlayerState.current-view;
+            
+            view-changed(view) => {
+                PlayerState.change-view(view);
+            }
+        }
+        
+        // Divider vertical
+        Rectangle {
+            width: 1px;
+            background: Theme.border;
+        }
+        
+        // Contenido principal
+        VerticalLayout {
+            spacing: 0px;
+            
+            // Vista principal (cambia según navegación)
+            Rectangle {
+                background: Theme.bg-primary;
+                
+                if PlayerState.current-view == "player" : PlayerView {
+                    compact-mode: root.show-playlist;
+                }
+                
+                if PlayerState.current-view == "search" : SearchView {
+                    search(query) => {
+                        // Implementar búsqueda
+                        debug("Searching for:", query);
+                    }
+                    
+                    result-clicked(index) => {
+                        // Reproducir resultado
+                        debug("Play result:", index);
+                    }
+                }
+                
+                if PlayerState.current-view == "library" : VerticalLayout {
+                    alignment: center;
+                    
+                    Text {
+                        text: "📚 Library View";
+                        font-size: Theme.font-2xl;
+                        color: Theme.text-primary;
+                    }
+                    
+                    Text {
+                        text: "Coming soon...";
+                        font-size: Theme.font-md;
+                        color: Theme.text-muted;
+                    }
+                }
+                
+                if PlayerState.current-view == "playlists" : Playlist {
+                    song-selected(index) => {
+                        PlayerState.select-track(index);
+                    }
+                    
+                    add-song => {
+                        debug("Add song clicked");
+                    }
+                    
+                    clear-playlist => {
+                        debug("Clear playlist clicked");
+                    }
+                }
+                
+                if PlayerState.current-view == "settings" : VerticalLayout {
+                    padding: Theme.spacing-xl;
+                    spacing: Theme.spacing-lg;
+                    
+                    Text {
+                        text: "⚙️ Settings";
+                        font-size: Theme.font-2xl;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                    
+                    // Theme selector
+                    VerticalLayout {
+                        spacing: Theme.spacing-sm;
+                        
+                        Text {
+                            text: "Theme";
+                            font-size: Theme.font-md;
+                            color: Theme.text-secondary;
+                        }
+                        
+                        HorizontalLayout {
+                            spacing: Theme.spacing-md;
+                            
+                            Rectangle {
+                                width: 100px;
+                                height: 60px;
+                                background: #6366f1;
+                                border-radius: Theme.radius-md;
+                                
+                                Text {
+                                    text: "Purple";
+                                    color: white;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                
+                                TouchArea {
+                                    clicked => {
+                                        Theme.primary = #6366f1;
+                                        Theme.primary-hover = #4f46e5;
+                                    }
+                                }
+                            }
+                            
+                            Rectangle {
+                                width: 100px;
+                                height: 60px;
+                                background: #ec4899;
+                                border-radius: Theme.radius-md;
+                                
+                                Text {
+                                    text: "Pink";
+                                    color: white;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                
+                                TouchArea {
+                                    clicked => {
+                                        Theme.primary = #ec4899;
+                                        Theme.primary-hover = #db2777;
+                                    }
+                                }
+                            }
+                            
+                            Rectangle {
+                                width: 100px;
+                                height: 60px;
+                                background: #10b981;
+                                border-radius: Theme.radius-md;
+                                
+                                Text {
+                                    text: "Green";
+                                    color: white;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                
+                                TouchArea {
+                                    clicked => {
+                                        Theme.primary = #10b981;
+                                        Theme.primary-hover = #059669;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Mini player en la parte inferior (opcional)
+            if root.show-mini-player : MiniPlayer {
+                expand-clicked => {
+                    root.show-mini-player = false;
+                    PlayerState.change-view("player");
+                }
+            }
+        }
+        
+        // Divider vertical
+        if root.show-playlist && PlayerState.current-view == "player" : Rectangle {
+            width: 1px;
+            background: Theme.border;
+        }
+        
+        // Panel derecho: Playlist (opcional)
+        if root.show-playlist && PlayerState.current-view == "player" : Rectangle {
+            width: 350px;
+            background: Theme.bg-secondary;
+            
+            Playlist {
+                show-header: true;
+                
+                song-selected(index) => {
+                    PlayerState.select-track(index);
+                }
+                
+                add-song => {
+                    debug("Add song to playlist");
+                }
+                
+                clear-playlist => {
+                    debug("Clear playlist");
+                }
+            }
+        }
+    }
+}
+
+// Exportar PlayerState para uso en otros archivos
+export { PlayerState }

@@ -1,0 +1,56 @@
+// PlayerState.slint - Estado global del reproductor
+export struct Song {
+    title: string,
+    artist: string,
+    album: string,
+    duration: int, // en segundos
+    cover-url: string,
+}
+
+export global PlayerState {
+    // Estado de reproducción
+    in-out property <bool> is-playing: false;
+    in-out property <bool> is-shuffle: false;
+    in-out property <bool> is-repeat: false; // false=off, true=one
+    in-out property <bool> is-repeat-all: false;
+    
+    // Información de la canción actual
+    in-out property <int> current-index: 0;
+    in-out property <string> current-title: "Midnight City";
+    in-out property <string> current-artist: "M83";
+    in-out property <string> current-album: "Hurry Up, We're Dreaming";
+    in-out property <int> current-duration: 243; // segundos
+    
+    // Progreso y volumen
+    in-out property <float> progress: 0.0; // 0.0 a 1.0
+    in-out property <int> current-time: 0; // segundos
+    in-out property <float> volume: 0.7; // 0.0 a 1.0
+    in-out property <bool> is-muted: false;
+    
+    // Lista de reproducción
+    in-out property <[Song]> playlist: [
+        { title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 243, cover-url: "" },
+        { title: "Reunion", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 312, cover-url: "" },
+        { title: "Wait", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 347, cover-url: "" },
+        { title: "Outro", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 458, cover-url: "" },
+    ];
+    
+    // Vista actual
+    in-out property <string> current-view: "player"; // player, playlist, search, settings
+    
+    // Callbacks
+    callback toggle-play();
+    callback play();
+    callback pause();
+    callback next-track();
+    callback previous-track();
+    callback seek(float); // 0.0 a 1.0
+    callback set-volume(float);
+    callback toggle-mute();
+    callback toggle-shuffle();
+    callback toggle-repeat();
+    callback select-track(int);
+    callback add-to-playlist(Song);
+    callback remove-from-playlist(int);
+    callback change-view(string);
+}

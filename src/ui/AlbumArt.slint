@@ -1,0 +1,123 @@
+// AlbumArt.slint - Componente de portada de álbum
+import { Theme } from "./Theme.slint";
+
+export component AlbumArt {
+    // Propiedades
+    in property <image> cover-image;
+    in property <string> fallback-icon: "🎵";
+    in property <length> size: 300px;
+    in property <bool> is-playing: false;
+    in property <bool> show-vinyl-effect: true;
+    in property <bool> show-overlay: false;
+    
+    // Callbacks
+    callback clicked();
+    
+    // Estados
+    property <bool> is-hovered: false;
+    property <angle> rotation: 0deg;
+    
+    width: root.size;
+    height: root.size;
+    
+    // Animación de rotación continua
+    states [
+        playing when root.is-playing : {
+            rotation: 360deg;
+
+        }
+    ]
+    
+    // Contenedor principal
+    container := Rectangle {
+        width: root.size;
+        height: root.size;
+        border-radius: Theme.radius-lg;
+        clip: true;
+        
+        // Sombra
+        drop-shadow-blur: 40px;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-offset-y: 10px;
+        
+        // Fondo con gradiente
+        background-layer := Rectangle {
+            background: @linear-gradient(135deg, Theme.bg-tertiary 0%, Theme.bg-secondary 100%);
+        }
+        
+        // Imagen o icono
+        if root.cover-image.width > 0 : Image {
+            source: root.cover-image;
+            image-fit: cover;
+            width: 100%;
+            height: 100%;
+        }
+
+        if root.cover-image.width <= 0 : Text {
+            text: root.fallback-icon;
+            font-size: root.size * 0.4;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        
+        // Efecto vinilo girando
+        if root.show-vinyl-effect && root.is-playing : Rectangle {
+            width: 100%;
+            height: 100%;
+            opacity: 0.1;
+            background: @radial-gradient(circle, transparent 40%, Theme.text-primary 50%, transparent 60%);
+            transform-rotation: root.rotation;
+        }
+        
+        // Overlay al hover
+        if root.show-overlay && root.is-hovered : Rectangle {
+            background: #00000080;
+            
+            Text {
+                text: "▶";
+                font-size: root.size * 0.25;
+                color: Theme.text-primary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            
+            animate background { duration: 200ms; }
+        }
+        
+        // Reflejo inferior
+        Rectangle {
+            y: parent.height * 0.7;
+            width: 100%;
+            height: parent.height * 0.3;
+            background: @linear-gradient(180deg, transparent 0%, #ffffff05 100%);
+        }
+        
+        // Área táctil
+        touch := TouchArea {
+            clicked => {
+                root.clicked();
+            }
+            
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.move {
+                    root.is-hovered = true;
+                } else if event.kind == PointerEventKind.cancel {
+                    root.is-hovered = false;
+                }
+            }
+        }
+    }
+    
+    // Borde decorativo
+    Rectangle {
+        width: root.size + 4px;
+        height: root.size + 4px;
+        x: -2px;
+        y: -2px;
+        border-radius: Theme.radius-lg;
+        border-width: 2px;
+        border-color: root.is-playing ? Theme.primary : transparent;
+        
+        animate border-color { duration: 300ms; }
+    }
+}

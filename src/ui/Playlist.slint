@@ -1,0 +1,143 @@
+// Playlist.slint - Componente de lista de reproducción
+import { Theme } from "./Theme.slint";
+import { PlayerState, Song } from "./PlayerState.slint";
+import { SongItem } from "./SongItem.slint";
+import { IconButton } from "./IconButton.slint";
+import { ListView } from "std-widgets.slint";
+export component Playlist {
+    // Propiedades
+    in property <[Song]> songs: PlayerState.playlist;
+    in property <int> current-index: PlayerState.current-index;
+    in property <bool> show-header: true;
+    in property <string> title: "Playlist";
+    
+    // Callbacks
+    callback song-selected(int);
+    callback add-song();
+    callback clear-playlist();
+    
+    VerticalLayout {
+        spacing: Theme.spacing-md;
+        
+        // Header
+        if root.show-header : HorizontalLayout {
+            padding-left: Theme.spacing-md;
+            padding-right: Theme.spacing-md;
+            spacing: Theme.spacing-md;
+            alignment: space-between;
+            
+            // Título y contador
+            HorizontalLayout {
+                spacing: Theme.spacing-sm;
+                
+                Text {
+                    text: root.title;
+                    font-size: Theme.font-lg;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                }
+                
+                Rectangle {
+                    width: 50px;
+                    height: 24px;
+                    background: Theme.bg-tertiary;
+                    border-radius: 12px;
+                    
+                    Text {
+                        text: root.songs.length;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            
+            // Botones de acción
+            HorizontalLayout {
+                spacing: Theme.spacing-sm;
+                
+                IconButton {
+                    icon: "➕";
+                    size: 32px;
+                    icon-size: 16px;
+                    tooltip: "Add Song";
+                    clicked => { root.add-song(); }
+                }
+                
+                IconButton {
+                    icon: "🗑";
+                    size: 32px;
+                    icon-size: 16px;
+                    tooltip: "Clear Playlist";
+                    clicked => { root.clear-playlist(); }
+                }
+            }
+        }
+        
+        // Divider
+        if root.show-header : Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+        
+        // Lista de canciones con scroll
+        ListView {
+            for song[index] in root.songs : SongItem {
+                index: index;
+                title: song.title;
+                artist: song.artist;
+                duration: song.duration;
+                is-selected: index == root.current-index;
+                is-playing: index == root.current-index && PlayerState.is-playing;
+                show-album-art: true;
+                
+                clicked => {
+                    root.song-selected(index);
+                }
+                
+                play-clicked => {
+                    root.song-selected(index);
+                    PlayerState.play();
+                }
+            }
+        }
+        
+        // Empty state
+        if root.songs.length == 0 : VerticalLayout {
+            alignment: center;
+            spacing: Theme.spacing-md;
+            padding: Theme.spacing-xl;
+            
+            Text {
+                text: "🎵";
+                font-size: 64px;
+            }
+            
+            Text {
+                text: "No songs in playlist";
+                font-size: Theme.font-lg;
+                color: Theme.text-muted;
+            }
+            
+            Rectangle {
+                height: 40px;
+                background: Theme.primary;
+                border-radius: Theme.radius-md;
+                
+                TouchArea {
+                    clicked => { root.add-song(); }
+                    
+                    Text {
+                        text: "Add Songs";
+                        font-size: Theme.font-md;
+                        color: white;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,82 @@
+// ProgressBar.slint - Barra de progreso personalizable
+import { Theme } from "./Theme.slint";
+
+export component ProgressBar {
+    // Propiedades
+    in-out property <float> progress: 0.0; // 0.0 a 1.0
+    in property <bool> is-seekable: true;
+    in property <length> bar-height: 6px;
+    in property <color> track-color: Theme.bg-tertiary;
+    in property <color> fill-color: Theme.primary;
+    in property <bool> show-thumb: true;
+    
+    // Callback
+    callback seek(float);
+    
+    // Estados - ELIMINA las líneas que usan touch.has-hover y touch.pressed
+    property <bool> is-hovering: false;
+    property <bool> is-seeking: false;
+    
+    min-height: root.bar-height;
+    
+    // Contenedor
+    Rectangle {
+        height: root.bar-height;
+        
+        // Track (fondo)
+        track := Rectangle {
+            width: 100%;
+            height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
+            background: root.track-color;
+            border-radius: root.bar-height / 2;
+            animate height { duration: 150ms; easing: ease-out; }
+            
+            // Fill (progreso)
+            fill := Rectangle {
+                width: parent.width * root.progress;
+                height: parent.height;
+                background: root.fill-color;
+                border-radius: root.bar-height / 2;
+                animate width { duration: 100ms; easing: linear; }
+                
+                // Thumb (círculo)
+                if root.show-thumb : Rectangle {
+                    x: parent.width - self.width / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: root.is-hovering || root.is-seeking ? 14px : 0px;
+                    height: self.width;
+                    background: Theme.text-primary;
+                    border-radius: self.width / 2;
+                    drop-shadow-blur: 6px;
+                    drop-shadow-color: Theme.shadow;
+                    animate width { duration: 150ms; easing: ease-out; }
+                }
+            }
+        }
+        
+        // Área táctil para seek
+        touch := TouchArea {
+            clicked => {
+                if root.is-seekable {
+                    root.seek(self.mouse-x / self.width);
+                }
+            }
+            
+            moved => {
+                if self.pressed && root.is-seekable {
+                    root.is-seeking = true;
+                    root.seek(self.mouse-x / self.width);
+                }
+            }
+            
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.move {
+                    root.is-hovering = true;
+                } else if event.kind == PointerEventKind.cancel {
+                    root.is-hovering = false;
+                    root.is-seeking = false;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,68 @@
+// TrackInfo.slint - Componente de información de pista
+import { Theme } from "./Theme.slint";
+
+export component TrackInfo {
+    // Propiedades
+    in property <string> title: "Song Title";
+    in property <string> artist: "Artist Name";
+    in property <string> album: "Album Name";
+    in property <bool> show-album: true;
+    in property <length> title-size: Theme.font-2xl;
+    in property <length> artist-size: Theme.font-lg;
+    in property <length> album-size: Theme.font-md;
+    in property <bool> is-marquee: false; // Scroll si es muy largo
+    
+    // Callbacks
+    callback title-clicked();
+    callback artist-clicked();
+    
+    VerticalLayout {
+        spacing: Theme.spacing-sm;
+        alignment: center;
+        
+        // Título
+        title-area := TouchArea {
+            clicked => { root.title-clicked(); }
+            
+            title-text := Text {
+                text: root.title;
+                font-size: root.title-size;
+                font-weight: 800;
+                color: Theme.text-primary;
+                horizontal-alignment: center;
+                overflow: elide;
+                
+                // Efecto hover
+                opacity: title-area.has-hover ? 0.8 : 1.0;
+                
+                animate opacity { duration: 200ms; }
+            }
+        }
+        
+        // Artista
+        artist-area := TouchArea {
+            clicked => { root.artist-clicked(); }
+            
+            artist-text := Text {
+                text: root.artist;
+                font-size: root.artist-size;
+                color: Theme.text-secondary;
+                horizontal-alignment: center;
+                overflow: elide;
+                
+                opacity: artist-area.has-hover ? 0.8 : 1.0;
+                
+                animate opacity { duration: 200ms; }
+            }
+        }
+        
+        // Álbum (opcional)
+        if root.show-album : Text {
+            text: root.album;
+            font-size: root.album-size;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}

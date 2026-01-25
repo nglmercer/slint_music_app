@@ -1,0 +1,166 @@
+// SearchView.slint - Vista de búsqueda
+import { Theme } from "./Theme.slint";
+import { Song } from "./PlayerState.slint";
+import { SongItem } from "./SongItem.slint";
+import { ListView } from "std-widgets.slint";
+export component SearchView {
+    in property <string> search-query: "";
+    in property <[Song]> search-results: [];
+    in property <bool> is-searching: false;
+    
+    callback search(string);
+    callback result-clicked(int);
+    
+    VerticalLayout {
+        padding: Theme.spacing-xl;
+        spacing: Theme.spacing-lg;
+        
+        // Search Bar
+        Rectangle {
+            height: 56px;
+            background: Theme.bg-secondary;
+            border-radius: Theme.radius-lg;
+            border-width: 2px;
+            border-color: search-input.has-focus ? Theme.primary : Theme.border;
+            
+            animate border-color { duration: 200ms; }
+            
+            HorizontalLayout {
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+                alignment: center;
+                
+                Text {
+                    text: "🔍";
+                    font-size: 20px;
+                    color: Theme.text-muted;
+                }
+                
+                search-input := TextInput {
+                    text: root.search-query;
+                    accessible-placeholder-text: "Search for songs, artists, or albums...";
+                    font-size: Theme.font-md;
+                    color: Theme.text-primary;
+                    
+                    edited => {
+                        root.search(self.text);
+                    }
+                }
+                
+                if root.search-query != "" : TouchArea {
+                    width: 24px;
+                    height: 24px;
+                    clicked => {
+                        search-input.text = "";
+                        root.search("");
+                    }
+                    
+                    Rectangle {
+                        background: touch.has-hover ? Theme.bg-hover : transparent;
+                        border-radius: 12px;
+                        
+                        Text {
+                            text: "✕";
+                            font-size: 16px;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                    
+                    touch := TouchArea { }
+                }
+            }
+        }
+        
+        // Results or empty state
+        if root.is-searching : VerticalLayout {
+            alignment: center;
+            spacing: Theme.spacing-md;
+            
+            Text {
+                text: "🔍";
+                font-size: 48px;
+            }
+            
+            Text {
+                text: "Searching...";
+                font-size: Theme.font-lg;
+                color: Theme.text-secondary;
+            }
+        }
+        
+        if !root.is-searching && root.search-query == "" : VerticalLayout {
+            alignment: center;
+            spacing: Theme.spacing-md;
+            padding-top: 100px;
+            
+            Text {
+                text: "🎵";
+                font-size: 64px;
+            }
+            
+            Text {
+                text: "Search for music";
+                font-size: Theme.font-xl;
+                color: Theme.text-primary;
+                font-weight: 700;
+            }
+            
+            Text {
+                text: "Find your favorite songs, artists, and albums";
+                font-size: Theme.font-md;
+                color: Theme.text-muted;
+            }
+        }
+        
+        if !root.is-searching && root.search-query != "" && root.search-results.length == 0 : VerticalLayout {
+            alignment: center;
+            spacing: Theme.spacing-md;
+            padding-top: 100px;
+            
+            Text {
+                text: "😕";
+                font-size: 64px;
+            }
+            
+            Text {
+                text: "No results found";
+                font-size: Theme.font-xl;
+                color: Theme.text-primary;
+                font-weight: 700;
+            }
+            
+            Text {
+                text: "Try searching for something else";
+                font-size: Theme.font-md;
+                color: Theme.text-muted;
+            }
+        }
+        
+        if root.search-results.length > 0 : VerticalLayout {
+            spacing: Theme.spacing-sm;
+            
+            Text {
+                text: "Results (" + root.search-results.length + ")";
+                font-size: Theme.font-lg;
+                font-weight: 700;
+                color: Theme.text-primary;
+            }
+            
+            ListView {
+                for song[index] in root.search-results : SongItem {
+                    title: song.title;
+                    artist: song.artist;
+                    duration: song.duration;
+                    show-album-art: true;
+                    
+                    clicked => {
+                        root.result-clicked(index);
+                    }
+                }
+            }
+        }
+    }
+}

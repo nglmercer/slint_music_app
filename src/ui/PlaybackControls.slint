@@ -1,0 +1,87 @@
+// PlaybackControls.slint - Controles principales de reproducción
+import { Theme } from "./Theme.slint";
+import { IconButton } from "./IconButton.slint";
+
+export component PlaybackControls {
+    // Propiedades
+    in property <bool> is-playing: false;
+    in property <bool> is-shuffle: false;
+    in property <bool> is-repeat: false;
+    in property <bool> is-repeat-all: false;
+    in property <bool> show-secondary-controls: true;
+    in property <length> main-button-size: 64px;
+    in property <length> secondary-button-size: 48px;
+    
+    // Callbacks
+    callback play-pause();
+    callback next();
+    callback previous();
+    callback toggle-shuffle();
+    callback toggle-repeat();
+    
+    VerticalLayout {
+        spacing: Theme.spacing-lg;
+        
+        // Controles principales
+        HorizontalLayout {
+            spacing: Theme.spacing-xl;
+            alignment: center;
+            
+            // Botón anterior
+            IconButton {
+                icon: "⏮";
+                size: root.secondary-button-size;
+                icon-size: 22px;
+                tooltip: "Previous";
+                clicked => { root.previous(); }
+            }
+            
+            // Botón play/pause (principal)
+            IconButton {
+                icon: root.is-playing ? "⏸" : "▶";
+                size: root.main-button-size;
+                icon-size: 28px;
+                is-primary: true;
+                tooltip: root.is-playing ? "Pause" : "Play";
+                clicked => { root.play-pause(); }
+            }
+            
+            // Botón siguiente
+            IconButton {
+                icon: "⏭";
+                size: root.secondary-button-size;
+                icon-size: 22px;
+                tooltip: "Next";
+                clicked => { root.next(); }
+            }
+        }
+        
+        // Controles secundarios
+        if root.show-secondary-controls : HorizontalLayout {
+            spacing: Theme.spacing-lg;
+            alignment: center;
+            
+            // Shuffle
+            IconButton {
+                icon: "🔀";
+                size: 36px;
+                icon-size: 16px;
+                is-active: root.is-shuffle;
+                custom-color: root.is-shuffle ? Theme.primary : Theme.text-secondary;
+                tooltip: root.is-shuffle ? "Shuffle On" : "Shuffle Off";
+                clicked => { root.toggle-shuffle(); }
+            }
+            
+            // Repeat
+            IconButton {
+                icon: root.is-repeat ? "🔂" : root.is-repeat-all ? "🔁" : "🔁";
+                size: 36px;
+                icon-size: 16px;
+                is-active: root.is-repeat || root.is-repeat-all;
+                custom-color: root.is-repeat || root.is-repeat-all ? Theme.primary : Theme.text-secondary;
+                tooltip: root.is-repeat ? "Repeat One" : root.is-repeat-all ? "Repeat All" : "Repeat Off";
+                clicked => { root.toggle-repeat(); }
+            }
+        }
+    }
+}

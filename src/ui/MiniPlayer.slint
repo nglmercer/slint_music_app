@@ -1,0 +1,184 @@
+// MiniPlayer.slint - Reproductor en modo minimizado (barra inferior)
+import { Theme } from "./Theme.slint";
+import { PlayerState } from "./PlayerState.slint";
+import { IconButton } from "./IconButton.slint";
+import { ProgressBar } from "./ProgressBar.slint";
+import { VolumeControl } from "./VolumeControl.slint";
+
+export component MiniPlayer {
+    in property <bool> show: true;
+    
+    callback expand-clicked();
+    
+    property <bool> is-hovered: false;
+    
+    min-height: 80px;
+    
+    if root.show : Rectangle {
+        background: Theme.bg-secondary;
+        border-top-left-radius: Theme.radius-md;
+        border-top-right-radius: Theme.radius-md;
+        drop-shadow-blur: 20px;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-offset-y: -5px;
+        
+        VerticalLayout {
+            spacing: 0px;
+            
+            // Progress bar en la parte superior
+            ProgressBar {
+                progress: PlayerState.progress;
+                height: 3px;
+                show-thumb: false;
+                
+                seek(value) => {
+                    PlayerState.seek(value);
+                }
+            }
+            
+            // Contenido principal
+            HorizontalLayout {
+                padding: Theme.spacing-md;
+                spacing: Theme.spacing-lg;
+                alignment: space-between;
+                
+                // Sección izquierda: Info de la canción
+                HorizontalLayout {
+                    spacing: Theme.spacing-md;
+                    min-width: 250px;
+                    
+                    // Miniatura
+                    Rectangle {
+                        width: 56px;
+                        height: 56px;
+                        background: Theme.bg-tertiary;
+                        border-radius: Theme.radius-sm;
+                        
+                        Text {
+                            text: "🎵";
+                            font-size: 28px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        
+                        // Click para expandir
+                        TouchArea {
+                            clicked => { root.expand-clicked(); }
+                        }
+                    }
+                    
+                    // Info de canción
+                    VerticalLayout {
+                        spacing: 4px;
+                        //vertical-alignment: center;
+                        
+                        Text {
+                            text: PlayerState.current-title;
+                            font-size: Theme.font-md;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            overflow: elide;
+                        }
+                        
+                        Text {
+                            text: PlayerState.current-artist;
+                            font-size: Theme.font-sm;
+                            color: Theme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+                    
+                    // Botón de favorito
+                    IconButton {
+                        icon: "♡";
+                        size: 32px;
+                        icon-size: 16px;
+                    }
+                }
+                
+                // Sección central: Controles
+                HorizontalLayout {
+                    spacing: Theme.spacing-md;
+                    alignment: center;
+                    
+                    IconButton {
+                        icon: "🔀";
+                        size: 32px;
+                        icon-size: 14px;
+                        is-active: PlayerState.is-shuffle;
+                        custom-color: PlayerState.is-shuffle ? Theme.primary : Theme.text-secondary;
+                        clicked => { PlayerState.toggle-shuffle(); }
+                    }
+                    
+                    IconButton {
+                        icon: "⏮";
+                        size: 36px;
+                        icon-size: 18px;
+                        clicked => { PlayerState.previous-track(); }
+                    }
+                    
+                    IconButton {
+                        icon: PlayerState.is-playing ? "⏸" : "▶";
+                        size: 44px;
+                        icon-size: 22px;
+                        is-primary: true;
+                        clicked => { PlayerState.toggle-play(); }
+                    }
+                    
+                    IconButton {
+                        icon: "⏭";
+                        size: 36px;
+                        icon-size: 18px;
+                        clicked => { PlayerState.next-track(); }
+                    }
+                    
+                    IconButton {
+                        icon: "🔁";
+                        size: 32px;
+                        icon-size: 14px;
+                        is-active: PlayerState.is-repeat || PlayerState.is-repeat-all;
+                        custom-color: PlayerState.is-repeat || PlayerState.is-repeat-all ? Theme.primary : Theme.text-secondary;
+                        clicked => { PlayerState.toggle-repeat(); }
+                    }
+                }
+                
+                // Sección derecha: Volumen y extras
+                HorizontalLayout {
+                    spacing: Theme.spacing-md;
+                    min-width: 250px;
+                    alignment: end;
+                    
+                    IconButton {
+                        icon: "☰";
+                        size: 32px;
+                        icon-size: 16px;
+                        tooltip: "Queue";
+                    }
+                    
+                    VolumeControl {
+                        volume: PlayerState.volume;
+                        is-muted: PlayerState.is-muted;
+                        show-slider: true;
+                        slider-width: 100px;
+                        
+                        volume-changed(value) => {
+                            PlayerState.set-volume(value);
+                        }
+                        
+                        toggle-mute => {
+                            PlayerState.toggle-mute();
+                        }
+                    }
+                    
+                    IconButton {
+                        icon: "⛶";
+                        size: 32px;
+                        icon-size: 16px;
+                        tooltip: "Expand";
+                        clicked => { root.expand-clicked(); }
+                    }
+                }
+            }
+        }
+    }
+}

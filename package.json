@@ -1,0 +1,16 @@
+{
+  "name": "musicapp",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "miniaudio_node": "^1.0.4",
+    "slint-ui": "^1.14.1"
+  }
+}

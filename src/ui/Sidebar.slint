@@ -1,0 +1,216 @@
+// Sidebar.slint - Barra lateral de navegación
+import { Theme } from "./Theme.slint";
+import { PlayerState } from "./PlayerState.slint";
+
+component NavItem {
+    in property <string> icon: "🏠";
+    in property <string> label: "Home";
+    in property <bool> is-active: false;
+    
+    callback clicked();
+    
+    property <bool> is-hovered: touch.has-hover;
+    
+    min-height: 48px;
+    
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        
+        Rectangle {
+            background: root.is-active ? Theme.primary :
+                       root.is-hovered ? Theme.bg-hover :
+                       transparent;
+            border-radius: Theme.radius-md;
+            
+            animate background { duration: 200ms; }
+            
+            HorizontalLayout {
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+                alignment: start;
+                
+                Text {
+                    text: root.icon;
+                    font-size: 20px;
+                    vertical-alignment: center;
+                }
+                
+                Text {
+                    text: root.label;
+                    font-size: Theme.font-md;
+                    color: root.is-active ? Theme.primary : Theme.text-primary;
+                    font-weight: root.is-active ? 700 : 400;
+                    vertical-alignment: center;
+                }
+            }
+            
+            // Indicador activo
+            if root.is-active : Rectangle {
+                x: 0;
+                width: 4px;
+                height: parent.height - 10px;
+                y: 5px;
+                background: Theme.primary;
+                border-radius: 2px;
+            }
+        }
+    }
+}
+
+export component Sidebar {
+    in property <string> current-view: "player";
+    in property <bool> is-collapsed: false;
+    
+    callback view-changed(string);
+    
+    property <length> sidebar-width: root.is-collapsed ? 80px : 280px;
+    
+    width: root.sidebar-width;
+    
+    animate sidebar-width { duration: 300ms; easing: ease-in-out; }
+    
+    Rectangle {
+        background: Theme.bg-secondary;
+        
+        VerticalLayout {
+            padding: Theme.spacing-lg;
+            spacing: Theme.spacing-md;
+            
+            // Logo / Header
+            HorizontalLayout {
+                spacing: Theme.spacing-md;
+                padding-bottom: Theme.spacing-lg;
+                
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    background: Theme.primary;
+                    border-radius: 20px;
+                    
+                    Text {
+                        text: "🎵";
+                        font-size: 24px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                
+                if !root.is-collapsed : Text {
+                    text: "Music Player";
+                    font-size: Theme.font-lg;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                }
+            }
+            
+            // Divider
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+            
+            // Navigation Items
+            VerticalLayout {
+                spacing: Theme.spacing-xs;
+                
+                NavItem {
+                    icon: "🏠";
+                    label: root.is-collapsed ? "" : "Home";
+                    is-active: root.current-view == "player";
+                    clicked => { root.view-changed("player"); }
+                }
+                
+                NavItem {
+                    icon: "🔍";
+                    label: root.is-collapsed ? "" : "Search";
+                    is-active: root.current-view == "search";
+                    clicked => { root.view-changed("search"); }
+                }
+                
+                NavItem {
+                    icon: "📚";
+                    label: root.is-collapsed ? "" : "Library";
+                    is-active: root.current-view == "library";
+                    clicked => { root.view-changed("library"); }
+                }
+                
+                NavItem {
+                    icon: "📋";
+                    label: root.is-collapsed ? "" : "Playlists";
+                    is-active: root.current-view == "playlists";
+                    clicked => { root.view-changed("playlists"); }
+                }
+            }
+            
+            // Divider
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+            
+            // Playlists Section
+            if !root.is-collapsed : VerticalLayout {
+                spacing: Theme.spacing-sm;
+                
+                Text {
+                    text: "MY PLAYLISTS";
+                    font-size: Theme.font-xs;
+                    color: Theme.text-muted;
+                    font-weight: 700;
+                }
+                
+                NavItem {
+                    icon: "❤️";
+                    label: "Liked Songs";
+                    is-active: false;
+                }
+                
+                NavItem {
+                    icon: "📻";
+                    label: "Recently Played";
+                    is-active: false;
+                }
+            }
+            
+            // Espaciador
+            Rectangle { }
+            
+            // Divider
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+            
+            // Settings
+            NavItem {
+                icon: "⚙️";
+                label: root.is-collapsed ? "" : "Settings";
+                is-active: root.current-view == "settings";
+                clicked => { root.view-changed("settings"); }
+            }
+            
+            // Toggle collapse button
+            TouchArea {
+                height: 40px;
+                clicked => { !root.is-collapsed }
+                
+                Rectangle {
+                    background: touch.has-hover ? Theme.bg-hover : transparent;
+                    border-radius: Theme.radius-md;
+                    
+                    Text {
+                        text: root.is-collapsed ? "→" : "←";
+                        font-size: 18px;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                
+                touch := TouchArea { }
+            }
+        }
+    }
+}

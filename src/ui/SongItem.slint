@@ -1,0 +1,171 @@
+// SongItem.slint - Componente individual de canción en lista
+import { Theme } from "./Theme.slint";
+
+export component SongItem {
+    // Propiedades
+    in property <int> index: 0;
+    in property <string> title: "Song Title";
+    in property <string> artist: "Artist";
+    in property <int> duration: 0;
+    in property <bool> is-selected: false;
+    in property <bool> is-playing: false;
+    in property <bool> show-index: true;
+    in property <bool> show-duration: true;
+    in property <bool> show-album-art: false;
+    in property <image> album-art;
+    
+    // Callbacks
+    callback clicked();
+    callback play-clicked();
+    callback options-clicked();
+    
+    // Estados
+    property <bool> is-hovered: false;
+    
+    min-height: 60px;
+    
+    // Funciones
+    pure function format-duration(seconds: int) -> string {
+        return floor(seconds / 60) + ":" + 
+               (mod(seconds, 60) < 10 ? "0" : "") + 
+               mod(seconds, 60);
+    }
+    
+    // Contenedor
+    container := Rectangle {
+        background: root.is-selected ? Theme.primary :
+                   root.is-hovered ? Theme.bg-hover :
+                   transparent;
+        border-radius: Theme.radius-md;
+        
+        animate background { duration: 200ms; }
+        
+        HorizontalLayout {
+            padding-left: Theme.spacing-md;
+            padding-right: Theme.spacing-md;
+            padding-top: Theme.spacing-sm;
+            padding-bottom: Theme.spacing-sm;
+            spacing: Theme.spacing-md;
+            alignment: center;
+            
+            // Índice o indicador de reproducción
+            Rectangle {
+                width: 40px;
+                
+                if root.is-playing : Text {
+                    text: "🔊";
+                    font-size: 16px;
+                    color: Theme.primary;
+                    horizontal-alignment: center;
+                }
+                
+                if !root.is-playing && root.show-index : Text {
+                    text: root.index + 1;
+                    font-size: Theme.font-md;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                }
+                
+                // Botón play al hover
+                if !root.is-playing && root.is-hovered : TouchArea {
+                    clicked => { root.play-clicked(); }
+                    
+                    Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        background: Theme.primary;
+                        border-radius: 16px;
+                        
+                        Text {
+                            text: "▶";
+                            font-size: 14px;
+                            color: white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            
+            // Album art (opcional)
+            if root.show-album-art : Rectangle {
+                width: 48px;
+                height: 48px;
+                border-radius: Theme.radius-sm;
+                background: Theme.bg-tertiary;
+                clip: true;
+                
+                // if root.album-art.width > 0px : Image {
+                //     source: root.album-art;
+                //     image-fit: cover;
+                // }
+                
+                // if root.album-art.width == 0px : Text {
+                //     text: "🎵";
+                //     font-size: 20px;
+                //     horizontal-alignment: center;
+                //     vertical-alignment: center;
+                // }
+            }
+            
+            // Información de la canción
+            VerticalLayout {
+                spacing: 4px;
+                
+                Text {
+                    text: root.title;
+                    font-size: Theme.font-md;
+                    font-weight: root.is-playing ? 700 : 400;
+                    color: root.is-playing ? Theme.primary : Theme.text-primary;
+                    overflow: elide;
+                }
+                
+                Text {
+                    text: root.artist;
+                    font-size: Theme.font-sm;
+                    color: Theme.text-secondary;
+                    overflow: elide;
+                }
+            }
+            
+            // Espaciador
+            Rectangle { }
+            
+            // Duración
+            if root.show-duration : Text {
+                text: root.format-duration(root.duration);
+                font-size: Theme.font-sm;
+                color: Theme.text-muted;
+                min-width: 50px;
+                horizontal-alignment: right;
+            }
+            
+            // Botón de opciones
+            if root.is-hovered : TouchArea {
+                width: 32px;
+                height: 32px;
+                clicked => { root.options-clicked(); }
+                
+                Rectangle {
+                    background: touch.has-hover ? Theme.bg-tertiary : transparent;
+                    border-radius: 16px;
+                    
+                    Text {
+                        text: "⋮";
+                        font-size: 18px;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                
+                touch := TouchArea { }
+            }
+        }
+        
+        // Área táctil principal
+        // touch := TouchArea {
+        //     clicked => { root.clicked(); }
+        // }
+    }
+}
