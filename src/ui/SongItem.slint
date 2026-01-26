@@ -1,4 +1,4 @@
-// SongItem.slint - Componente individual de canción en lista
+// SongItem.slint - Componente individual de canción en lista (FIXED)
 import { Theme } from "./Theme.slint";
 
 export component SongItem {
@@ -20,7 +20,7 @@ export component SongItem {
     callback options-clicked();
     
     // Estados
-    property <bool> is-hovered: false;
+    property <bool> is-hovered: touch.has-hover;
     
     min-height: 60px;
     
@@ -59,7 +59,7 @@ export component SongItem {
                     horizontal-alignment: center;
                 }
                 
-                if !root.is-playing && root.show-index : Text {
+                if !root.is-playing && root.show-index && !root.is-hovered : Text {
                     text: root.index + 1;
                     font-size: Theme.font-md;
                     color: Theme.text-muted;
@@ -95,17 +95,12 @@ export component SongItem {
                 background: Theme.bg-tertiary;
                 clip: true;
                 
-                // if root.album-art.width > 0px : Image {
-                //     source: root.album-art;
-                //     image-fit: cover;
-                // }
-                
-                // if root.album-art.width == 0px : Text {
-                //     text: "🎵";
-                //     font-size: 20px;
-                //     horizontal-alignment: center;
-                //     vertical-alignment: center;
-                // }
+                Text {
+                    text: "🎵";
+                    font-size: 20px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
             }
             
             // Información de la canción
@@ -147,7 +142,7 @@ export component SongItem {
                 clicked => { root.options-clicked(); }
                 
                 Rectangle {
-                    background: touch.has-hover ? Theme.bg-tertiary : transparent;
+                    background: options-touch.has-hover ? Theme.bg-tertiary : transparent;
                     border-radius: 16px;
                     
                     Text {
@@ -159,13 +154,13 @@ export component SongItem {
                     }
                 }
                 
-                touch := TouchArea { }
+                options-touch := TouchArea { }
             }
         }
         
         // Área táctil principal
-        // touch := TouchArea {
-        //     clicked => { root.clicked(); }
-        // }
+        touch := TouchArea {
+            clicked => { root.clicked(); }
+        }
     }
 }

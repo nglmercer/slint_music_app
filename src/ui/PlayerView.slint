@@ -1,4 +1,4 @@
-// PlayerView.slint - Vista principal del reproductor
+// PlayerView.slint
 import { Theme } from "./Theme.slint";
 import { PlayerState } from "./PlayerState.slint";
 import { AlbumArt } from "./AlbumArt.slint";
@@ -10,76 +10,58 @@ import { VolumeControl } from "./VolumeControl.slint";
 import { IconButton } from "./IconButton.slint";
 
 export component PlayerView {
-    // Propiedades
     in property <bool> compact-mode: false;
-    
+
+    // Contenedor Principal
     VerticalLayout {
         padding: Theme.spacing-xl;
-        spacing: Theme.spacing-xl;
-        alignment: center;
-        
-        // Espaciador superior
-        Rectangle { }
-        
-        // Album Art
-        AlbumArt {
-            size: root.compact-mode ? 200px : 320px;
-            is-playing: PlayerState.is-playing;
-            show-vinyl-effect: true;
-            show-overlay: true;
-            
-            clicked => {
-                PlayerState.toggle-play();
-            }
-        }
-        
-        // Track Info
-        TrackInfo {
-            title: PlayerState.current-title;
-            artist: PlayerState.current-artist;
-            album: PlayerState.current-album;
-            show-album: !root.compact-mode;
-            title-size: root.compact-mode ? Theme.font-xl : Theme.font-2xl;
-            
-            title-clicked => {
-                // Acción al click en título
-            }
-            
-            artist-clicked => {
-                // Acción al click en artista
-            }
-        }
-        
-        // Progress Section
+        spacing: Theme.spacing-lg;
+        alignment: center; // Este comando centra todo verticalmente de forma limpia
+
+        // Grupo de Arte y Texto
         VerticalLayout {
-            max-width: root.compact-mode ? 350px : 500px;
-            spacing: Theme.spacing-sm;
+            spacing: Theme.spacing-md;
+            alignment: center;
+
+            AlbumArt {
+                size: root.compact-mode ? 200px : 300px;
+                is-playing: PlayerState.is-playing;
+                clicked => { PlayerState.toggle-play(); }
+            }
+
+            TrackInfo {
+                title: PlayerState.current-title;
+                artist: PlayerState.current-artist;
+                album: PlayerState.current-album;
+                show-album: !root.compact-mode;
+            }
+        }
+
+        // Sección de Progreso (Centrada y con ancho controlado)
+        VerticalLayout {
+            max-width: 450px;
+            spacing: Theme.spacing-xs;
             
-            // Progress Bar
             ProgressBar {
                 progress: PlayerState.progress;
-                
-                seek(value) => {
-                    PlayerState.seek(value);
+                // El callback debe actualizar el estado para que no "salte"
+                seek(val) => {
+                    PlayerState.progress = val;
+                    PlayerState.seek(val);
                 }
             }
-            
-            // Time Display
+
             TimeDisplay {
                 current-seconds: PlayerState.current-time;
                 total-seconds: PlayerState.current-duration;
-                show-remaining: false;
             }
         }
-        
-        // Playback Controls
+
+        // Controles de Reproducción
         PlaybackControls {
             is-playing: PlayerState.is-playing;
             is-shuffle: PlayerState.is-shuffle;
             is-repeat: PlayerState.is-repeat;
-            is-repeat-all: PlayerState.is-repeat-all;
-            show-secondary-controls: !root.compact-mode;
-            main-button-size: root.compact-mode ? 56px : 68px;
             
             play-pause => { PlayerState.toggle-play(); }
             next => { PlayerState.next-track(); }
@@ -87,47 +69,23 @@ export component PlayerView {
             toggle-shuffle => { PlayerState.toggle-shuffle(); }
             toggle-repeat => { PlayerState.toggle-repeat(); }
         }
-        
-        // Bottom Controls
+
+        // Controles Inferiores (Volumen y extras)
         if !root.compact-mode : HorizontalLayout {
-            spacing: Theme.spacing-xl;
+            max-width: 450px;
             alignment: space-between;
-            max-width: 500px;
             
-            // Botón de favorito
-            IconButton {
-                icon: "♡";
-                size: 40px;
-                icon-size: 20px;
-                tooltip: "Like";
-            }
+            IconButton { icon: "♡"; size: 40px; }
             
-            // Volume Control
             VolumeControl {
                 volume: PlayerState.volume;
                 is-muted: PlayerState.is-muted;
-                show-slider: true;
-                slider-width: 120px;
-                
-                volume-changed(value) => {
-                    PlayerState.set-volume(value);
-                }
-                
-                toggle-mute => {
-                    PlayerState.toggle-mute();
-                }
+                slider-width: 150px;
+                volume-changed(v) => { PlayerState.set-volume(v); }
+                toggle-mute => { PlayerState.toggle-mute(); }
             }
             
-            // Botón de queue
-            IconButton {
-                icon: "☰";
-                size: 40px;
-                icon-size: 18px;
-                tooltip: "Queue";
-            }
+            IconButton { icon: "☰"; size: 40px; }
         }
-        
-        // Espaciador inferior
-        Rectangle { }
     }
 }

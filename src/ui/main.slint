@@ -1,4 +1,4 @@
-// MainWindow.slint - Aplicación principal completa y modular
+// main.slint - Aplicación principal completa y modular (FIXED)
 import { Theme } from "./Theme.slint";
 import { PlayerState } from "./PlayerState.slint";
 import { Sidebar } from "./Sidebar.slint";
@@ -11,6 +11,8 @@ export component MainWindow inherits Window {
     title: "Slint Music Player";
     min-width: 1000px;
     min-height: 700px;
+    preferred-width: 1200px;
+    preferred-height: 800px;
     background: Theme.bg-primary;
     
     // Propiedades locales
@@ -35,12 +37,14 @@ export component MainWindow inherits Window {
             background: Theme.border;
         }
         
-        // Contenido principal
+        // Contenido principal - FLEX para que tome el espacio restante
         VerticalLayout {
+            horizontal-stretch: 1;
             spacing: 0px;
             
             // Vista principal (cambia según navegación)
             Rectangle {
+                vertical-stretch: 1;
                 background: Theme.bg-primary;
                 
                 if PlayerState.current-view == "player" : PlayerView {
@@ -49,23 +53,23 @@ export component MainWindow inherits Window {
                 
                 if PlayerState.current-view == "search" : SearchView {
                     search(query) => {
-                        // Implementar búsqueda
                         debug("Searching for:", query);
                     }
                     
                     result-clicked(index) => {
-                        // Reproducir resultado
                         debug("Play result:", index);
                     }
                 }
                 
                 if PlayerState.current-view == "library" : VerticalLayout {
                     alignment: center;
+                    padding: Theme.spacing-xl;
                     
                     Text {
                         text: "📚 Library View";
                         font-size: Theme.font-2xl;
                         color: Theme.text-primary;
+                        font-weight: 700;
                     }
                     
                     Text {
@@ -92,6 +96,7 @@ export component MainWindow inherits Window {
                 if PlayerState.current-view == "settings" : VerticalLayout {
                     padding: Theme.spacing-xl;
                     spacing: Theme.spacing-lg;
+                    alignment: start;
                     
                     Text {
                         text: "⚙️ Settings";
@@ -103,10 +108,12 @@ export component MainWindow inherits Window {
                     // Theme selector
                     VerticalLayout {
                         spacing: Theme.spacing-sm;
+                        max-width: 600px;
                         
                         Text {
-                            text: "Theme";
+                            text: "Theme Color";
                             font-size: Theme.font-md;
+                            font-weight: 600;
                             color: Theme.text-secondary;
                         }
                         
@@ -122,6 +129,7 @@ export component MainWindow inherits Window {
                                 Text {
                                     text: "Purple";
                                     color: white;
+                                    font-weight: 600;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
@@ -143,6 +151,7 @@ export component MainWindow inherits Window {
                                 Text {
                                     text: "Pink";
                                     color: white;
+                                    font-weight: 600;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
@@ -164,6 +173,7 @@ export component MainWindow inherits Window {
                                 Text {
                                     text: "Green";
                                     color: white;
+                                    font-weight: 600;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }

@@ -1,9 +1,10 @@
-// Playlist.slint - Componente de lista de reproducción
+// Playlist.slint - Componente de lista de reproducción (FIXED)
 import { Theme } from "./Theme.slint";
 import { PlayerState, Song } from "./PlayerState.slint";
 import { SongItem } from "./SongItem.slint";
 import { IconButton } from "./IconButton.slint";
-import { ListView } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+
 export component Playlist {
     // Propiedades
     in property <[Song]> songs: PlayerState.playlist;
@@ -16,96 +17,119 @@ export component Playlist {
     callback add-song();
     callback clear-playlist();
     
+    preferred-height: 100%;
+    preferred-width: 100%;
+    
     VerticalLayout {
-        spacing: Theme.spacing-md;
+        spacing: 0px;
+        width: 100%;
+        height: 100%;
         
         // Header
-        if root.show-header : HorizontalLayout {
-            padding-left: Theme.spacing-md;
-            padding-right: Theme.spacing-md;
-            spacing: Theme.spacing-md;
-            alignment: space-between;
+        if root.show-header : VerticalLayout {
+            spacing: 0px;
             
-            // Título y contador
             HorizontalLayout {
-                spacing: Theme.spacing-sm;
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-md;
+                padding-top: Theme.spacing-md;
+                padding-bottom: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+                alignment: space-between;
+                min-height: 60px;
                 
-                Text {
-                    text: root.title;
-                    font-size: Theme.font-lg;
-                    font-weight: 700;
-                    color: Theme.text-primary;
-                    vertical-alignment: center;
-                }
-                
-                Rectangle {
-                    width: 50px;
-                    height: 24px;
-                    background: Theme.bg-tertiary;
-                    border-radius: 12px;
+                // Título y contador
+                HorizontalLayout {
+                    spacing: Theme.spacing-sm;
+                    alignment: start;
                     
                     Text {
-                        text: root.songs.length;
-                        font-size: Theme.font-xs;
-                        color: Theme.text-secondary;
-                        horizontal-alignment: center;
+                        text: root.title;
+                        font-size: Theme.font-lg;
+                        font-weight: 700;
+                        color: Theme.text-primary;
                         vertical-alignment: center;
+                    }
+                    
+                    Rectangle {
+                        width: 50px;
+                        height: 24px;
+                        background: Theme.bg-tertiary;
+                        border-radius: 12px;
+                        
+                        Text {
+                            text: root.songs.length;
+                            font-size: Theme.font-xs;
+                            color: Theme.text-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                
+                // Botones de acción
+                HorizontalLayout {
+                    spacing: Theme.spacing-sm;
+                    alignment: end;
+                    
+                    IconButton {
+                        icon: "➕";
+                        size: 32px;
+                        icon-size: 16px;
+                        tooltip: "Add Song";
+                        clicked => { root.add-song(); }
+                    }
+                    
+                    IconButton {
+                        icon: "🗑";
+                        size: 32px;
+                        icon-size: 16px;
+                        tooltip: "Clear Playlist";
+                        clicked => { root.clear-playlist(); }
                     }
                 }
             }
             
-            // Botones de acción
-            HorizontalLayout {
-                spacing: Theme.spacing-sm;
+            // Divider
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+        
+        // Lista de canciones con scroll - ESTO ES CLAVE
+        if root.songs.length > 0 : ScrollView {
+            vertical-stretch: 1; // Toma toda la altura disponible
+            
+            VerticalLayout {
+                spacing: 2px;
+                padding-top: Theme.spacing-xs;
+                padding-bottom: Theme.spacing-xs;
                 
-                IconButton {
-                    icon: "➕";
-                    size: 32px;
-                    icon-size: 16px;
-                    tooltip: "Add Song";
-                    clicked => { root.add-song(); }
-                }
-                
-                IconButton {
-                    icon: "🗑";
-                    size: 32px;
-                    icon-size: 16px;
-                    tooltip: "Clear Playlist";
-                    clicked => { root.clear-playlist(); }
+                for song[index] in root.songs : SongItem {
+                    index: index;
+                    title: song.title;
+                    artist: song.artist;
+                    duration: song.duration;
+                    is-selected: index == root.current-index;
+                    is-playing: index == root.current-index && PlayerState.is-playing;
+                    show-album-art: true;
+                    
+                    clicked => {
+                        root.song-selected(index);
+                    }
+                    
+                    play-clicked => {
+                        root.song-selected(index);
+                        PlayerState.play();
+                    }
                 }
             }
         }
         
-        // Divider
-        if root.show-header : Rectangle {
-            height: 1px;
-            background: Theme.border;
-        }
-        
-        // Lista de canciones con scroll
-        ListView {
-            for song[index] in root.songs : SongItem {
-                index: index;
-                title: song.title;
-                artist: song.artist;
-                duration: song.duration;
-                is-selected: index == root.current-index;
-                is-playing: index == root.current-index && PlayerState.is-playing;
-                show-album-art: true;
-                
-                clicked => {
-                    root.song-selected(index);
-                }
-                
-                play-clicked => {
-                    root.song-selected(index);
-                    PlayerState.play();
-                }
-            }
-        }
-        
-        // Empty state
+        // Empty state - cuando no hay canciones
         if root.songs.length == 0 : VerticalLayout {
+            vertical-stretch: 1;
             alignment: center;
             spacing: Theme.spacing-md;
             padding: Theme.spacing-xl;
@@ -119,19 +143,24 @@ export component Playlist {
                 text: "No songs in playlist";
                 font-size: Theme.font-lg;
                 color: Theme.text-muted;
+                horizontal-alignment: center;
             }
             
             Rectangle {
+                width: 140px;
                 height: 40px;
                 background: Theme.primary;
                 border-radius: Theme.radius-md;
                 
                 TouchArea {
+                    width: parent.width;
+                    height: parent.height;
                     clicked => { root.add-song(); }
                     
                     Text {
                         text: "Add Songs";
                         font-size: Theme.font-md;
+                        font-weight: 600;
                         color: white;
                         horizontal-alignment: center;
                         vertical-alignment: center;

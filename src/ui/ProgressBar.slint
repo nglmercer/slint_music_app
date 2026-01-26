@@ -1,4 +1,4 @@
-// ProgressBar.slint - Barra de progreso personalizable
+// ProgressBar.slint - Barra de progreso personalizable (FIXED)
 import { Theme } from "./Theme.slint";
 
 export component ProgressBar {
@@ -13,27 +13,29 @@ export component ProgressBar {
     // Callback
     callback seek(float);
     
-    // Estados - ELIMINA las líneas que usan touch.has-hover y touch.pressed
+    // Estados internos
     property <bool> is-hovering: false;
     property <bool> is-seeking: false;
     
-    min-height: root.bar-height;
+    min-height: root.bar-height + 10px;
     
     // Contenedor
     Rectangle {
-        height: root.bar-height;
+        height: root.bar-height + 10px;
         
         // Track (fondo)
         track := Rectangle {
             width: 100%;
             height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
+            y: (parent.height - self.height) / 2;
             background: root.track-color;
             border-radius: root.bar-height / 2;
             animate height { duration: 150ms; easing: ease-out; }
             
             // Fill (progreso)
             fill := Rectangle {
-                width: parent.width * root.progress;
+                x: 0;
+                width: parent.width * max(0, min(1, root.progress));
                 height: parent.height;
                 background: root.fill-color;
                 border-radius: root.bar-height / 2;
@@ -45,7 +47,7 @@ export component ProgressBar {
                     y: (parent.height - self.height) / 2;
                     width: root.is-hovering || root.is-seeking ? 14px : 0px;
                     height: self.width;
-                    background: Theme.text-primary;
+                    background: white;
                     border-radius: self.width / 2;
                     drop-shadow-blur: 6px;
                     drop-shadow-color: Theme.shadow;
@@ -56,16 +58,19 @@ export component ProgressBar {
         
         // Área táctil para seek
         touch := TouchArea {
+            width: parent.width;
+            height: parent.height;
+            
             clicked => {
                 if root.is-seekable {
-                    root.seek(self.mouse-x / self.width);
+                    root.seek(clamp(self.mouse-x / self.width, 0, 1));
                 }
             }
             
             moved => {
                 if self.pressed && root.is-seekable {
                     root.is-seeking = true;
-                    root.seek(self.mouse-x / self.width);
+                    root.seek(clamp(self.mouse-x / self.width, 0, 1));
                 }
             }
             

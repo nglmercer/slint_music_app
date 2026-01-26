@@ -1,4 +1,4 @@
-// Sidebar.slint - Barra lateral de navegación
+// Sidebar.slint - Barra lateral de navegación (FIXED)
 import { Theme } from "./Theme.slint";
 import { PlayerState } from "./PlayerState.slint";
 
@@ -60,7 +60,7 @@ component NavItem {
 
 export component Sidebar {
     in property <string> current-view: "player";
-    in property <bool> is-collapsed: false;
+    in-out property <bool> is-collapsed: false;
     
     callback view-changed(string);
     
@@ -191,13 +191,15 @@ export component Sidebar {
                 clicked => { root.view-changed("settings"); }
             }
             
-            // Toggle collapse button
-            TouchArea {
+            // Toggle collapse button (FIXED)
+            collapse-touch := TouchArea {
                 height: 40px;
-                clicked => { !root.is-collapsed }
+                clicked => { 
+                    root.is-collapsed = !root.is-collapsed;
+                }
                 
                 Rectangle {
-                    background: touch.has-hover ? Theme.bg-hover : transparent;
+                    background: collapse-touch.has-hover ? Theme.bg-hover : transparent;
                     border-radius: Theme.radius-md;
                     
                     Text {
@@ -208,8 +210,6 @@ export component Sidebar {
                         vertical-alignment: center;
                     }
                 }
-                
-                touch := TouchArea { }
             }
         }
     }
