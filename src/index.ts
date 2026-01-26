@@ -1,12 +1,12 @@
 import * as slint from "slint-ui";
 import type { SlintModule } from "./types/type";
-
+import { selectFolder } from "./files/main";
 async function main() {
     try {
         const ui = (await slint.loadFile("src/ui/main.slint")) as unknown as SlintModule;
         const window = new ui.MainWindow();
         const state = window.PlayerState; 
-        console.log({state,ui})
+        console.log({state,ui,window})
         if (state) {
           console.log(state.progress)
         }
@@ -14,7 +14,10 @@ async function main() {
                 state.is_playing = !state.is_playing; // 
                 console.log("Is Playing:", state.is_playing);
             };
-
+            state.add_song = async() => {
+                const data = await selectFolder()
+                console.log('add_to_playlist',data)
+            }
             // Setting a property [cite: 2]
             state.progress = 0.5;
 

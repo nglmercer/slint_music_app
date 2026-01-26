@@ -6,7 +6,10 @@ export struct Song {
     duration: int, // en segundos
     cover-url: string,
 }
-
+// { title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 243, cover-url: "" },
+// { title: "Reunion", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 312, cover-url: "" },
+// { title: "Wait", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 347, cover-url: "" },
+// { title: "Outro", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 458, cover-url: "" },
 export global PlayerState {
     // Estado de reproducción
     in-out property <bool> is-playing: false;
@@ -29,10 +32,7 @@ export global PlayerState {
     
     // Lista de reproducción
     in-out property <[Song]> playlist: [
-        { title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 243, cover-url: "" },
-        { title: "Reunion", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 312, cover-url: "" },
-        { title: "Wait", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 347, cover-url: "" },
-        { title: "Outro", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 458, cover-url: "" },
+
     ];
     
     // Vista actual
@@ -53,4 +53,6 @@ export global PlayerState {
     callback add-to-playlist(Song);
     callback remove-from-playlist(int);
     callback change-view(string);
+    callback add_song();
+    callback clear-playlist();
 }

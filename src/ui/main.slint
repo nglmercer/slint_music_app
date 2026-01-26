@@ -218,11 +218,11 @@ export component MainWindow inherits Window {
                 }
                 
                 add-song => {
-                    debug("Add song to playlist");
+                    PlayerState.add_song()
                 }
                 
                 clear-playlist => {
-                    debug("Clear playlist");
+                    PlayerState.clear-playlist()
                 }
             }
         }
