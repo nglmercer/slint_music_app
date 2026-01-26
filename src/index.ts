@@ -16,7 +16,9 @@ async function main() {
             };
             state.add_song = async() => {
                 const data = await selectFolder()
-                console.log('add_to_playlist',data)
+                if (!data)return;
+                
+                console.log('add_to_playlist',data.name(),data.path())
             }
             // Setting a property [cite: 2]
             state.progress = 0.5;
