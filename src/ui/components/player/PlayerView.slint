@@ -1,13 +1,13 @@
 // PlayerView.slint
-import { Theme } from "./Theme.slint";
-import { PlayerState } from "./PlayerState.slint";
-import { AlbumArt } from "./AlbumArt.slint";
-import { TrackInfo } from "./TrackInfo.slint";
-import { ProgressBar } from "./ProgressBar.slint";
-import { TimeDisplay } from "./TimeDisplay.slint";
+import { Theme } from "../../Theme.slint";
+import { PlayerState } from "../../PlayerState.slint";
+import { AlbumArt } from "../display/AlbumArt.slint";
+import { TrackInfo } from "../display/TrackInfo.slint";
+import { ProgressBar } from "../controls/ProgressBar.slint";
+import { TimeDisplay } from "../display/TimeDisplay.slint";
 import { PlaybackControls } from "./PlaybackControls.slint";
-import { VolumeControl } from "./VolumeControl.slint";
-import { IconButton } from "./IconButton.slint";
+import { VolumeControl } from "../controls/VolumeControl.slint";
+import { IconButton } from "../controls/IconButton.slint";
 
 export component PlayerView {
     in property <bool> compact-mode: false;

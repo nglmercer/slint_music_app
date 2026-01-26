@@ -1,11 +1,11 @@
 // main.slint - Aplicación principal completa y modular (FIXED)
 import { Theme } from "./Theme.slint";
 import { PlayerState } from "./PlayerState.slint";
-import { Sidebar } from "./Sidebar.slint";
-import { PlayerView } from "./PlayerView.slint";
-import { Playlist } from "./Playlist.slint";
-import { SearchView } from "./SearchView.slint";
-import { MiniPlayer } from "./MiniPlayer.slint";
+import { Sidebar } from "./components/navigation/Sidebar.slint";
+import { PlayerView } from "./components/player/PlayerView.slint";
+import { Playlist } from "./components/navigation/Playlist.slint";
+import { SearchView } from "./components/navigation/SearchView.slint";
+import { MiniPlayer } from "./components/player/MiniPlayer.slint";
 
 export component MainWindow inherits Window {
     title: "Slint Music Player";
