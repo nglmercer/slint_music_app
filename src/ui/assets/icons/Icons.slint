@@ -1,0 +1,26 @@
+// Icons.slint - Biblioteca de iconos SVG para la aplicación de música
+import { Theme } from "../../Theme.slint";
+
+// Componente de icono SVG base
+export component SvgIcon {
+    in property <string> icon: "play";
+    in property <length> size: 20px;
+    in property <color> color: Theme.text-primary;
+    
+    // Renderiza el icono SVG correspondiente
+    Image {
+        width: root.size;
+        height: root.size;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+        
+        source: root.icon == "play" ? @image-url("play.svg") :
+               root.icon == "pause" ? @image-url("pause.svg") :
+               root.icon == "next" ? @image-url("next.svg") :
+               root.icon == "previous" ? @image-url("previous.svg") :
+               root.icon == "volume" ? @image-url("volume.svg") :
+               root.icon == "mute" ? @image-url("mute.svg") :
+               root.icon == "shuffle" ? @image-url("shuffle.svg") :
+               @image-url("repeat.svg");
+    }
+}

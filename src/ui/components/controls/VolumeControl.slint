@@ -15,9 +15,7 @@ export component VolumeControl {
     callback toggle-mute();
     
     // Computed properties
-    property <string> volume-icon: root.is-muted || root.volume == 0 ? "🔇" :
-                                   root.volume < 0.3 ? "🔈" :
-                                   root.volume < 0.7 ? "🔉" : "🔊";
+    property <string> volume-icon: root.is-muted || root.volume == 0 ? "mute" : "volume";
     
     HorizontalLayout {
         spacing: Theme.spacing-md;

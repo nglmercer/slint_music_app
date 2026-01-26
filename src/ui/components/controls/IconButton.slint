@@ -1,9 +1,10 @@
-// IconButton.slint - Componente de botón con icono personalizable
+// IconButton.slint - Componente de botón con icono SVG personalizable
 import { Theme } from "../../Theme.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component IconButton {
     // Propiedades públicas
-    in property <string> icon: "▶";
+    in property <string> icon: "play";
     in property <bool> is-primary: false;
     in property <bool> is-active: false;
     in property <bool> is-disabled: false;
@@ -43,15 +44,14 @@ export component IconButton {
         drop-shadow-blur: root.is-primary ? 12px : 0px;
         drop-shadow-color: Theme.shadow;
         
-        // Icono
-        Text {
-            text: root.icon;
-            font-size: root.icon-size;
-            color: root.is-disabled ? Theme.text-muted :
-                   root.custom-color.alpha > 0 ? root.custom-color :
-                   Theme.text-primary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        // Icono SVG centrado
+        SvgIcon {
+            icon: root.icon;
+            size: root.icon-size;
+            
+            // Efecto de presión
+            y: root.is-pressed ? 1px : 0px;
+            animate y { duration: 100ms; easing: ease-out; }
         }
         
         // Área táctil

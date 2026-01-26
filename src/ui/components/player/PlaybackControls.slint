@@ -29,7 +29,7 @@ export component PlaybackControls {
             
             // Botón anterior
             IconButton {
-                icon: "⏮";
+                icon: "previous";
                 size: root.secondary-button-size;
                 icon-size: 22px;
                 tooltip: "Previous";
@@ -38,7 +38,7 @@ export component PlaybackControls {
             
             // Botón play/pause (principal)
             IconButton {
-                icon: root.is-playing ? "⏸" : "▶";
+                icon: root.is-playing ? "pause" : "play";
                 size: root.main-button-size;
                 icon-size: 28px;
                 is-primary: true;
@@ -48,7 +48,7 @@ export component PlaybackControls {
             
             // Botón siguiente
             IconButton {
-                icon: "⏭";
+                icon: "next";
                 size: root.secondary-button-size;
                 icon-size: 22px;
                 tooltip: "Next";
@@ -63,7 +63,7 @@ export component PlaybackControls {
             
             // Shuffle
             IconButton {
-                icon: "🔀";
+                icon: "shuffle";
                 size: 36px;
                 icon-size: 16px;
                 is-active: root.is-shuffle;
@@ -74,7 +74,7 @@ export component PlaybackControls {
             
             // Repeat
             IconButton {
-                icon: root.is-repeat ? "🔂" : root.is-repeat-all ? "🔁" : "🔁";
+                icon: "repeat";
                 size: 36px;
                 icon-size: 16px;
                 is-active: root.is-repeat || root.is-repeat-all;
