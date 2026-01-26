@@ -44,15 +44,22 @@ export component IconButton {
         drop-shadow-blur: root.is-primary ? 12px : 0px;
         drop-shadow-color: Theme.shadow;
         
-        // Icono SVG centrado
-        SvgIcon {
-            icon: root.icon;
-            size: root.icon-size;
+        // Contenedor para centrar el icono
+        VerticalLayout {
+            width: root.size;
+            height: root.size;
+            alignment: center;
             
-            // Efecto de presión
-            y: root.is-pressed ? 1px : 0px;
-            animate y { duration: 100ms; easing: ease-out; }
+            // Icono SVG
+            SvgIcon {
+                icon: root.icon;
+                size: root.icon-size;
+            }
         }
+        
+        // Efecto de presión - mover todo el botón
+        y: root.is-pressed ? 1px : 0px;
+        animate y { duration: 100ms; easing: ease-out; }
         
         // Área táctil
         touch := TouchArea {
