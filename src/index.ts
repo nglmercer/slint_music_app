@@ -4,6 +4,7 @@ import { selectFolder } from "./rfd/main";
 import { scanExternalFolder, type Song } from "./files/scanner";
 import { storage } from "./files/storage";
 import { PlaylistManager } from "./audio/playlist";
+import { STORAGE_KEYS, UI_PATHS, PLAYBACK_DEFAULTS, TrackEndReason, TrackEvents } from "./audio/const";
 import { initializeAudio, isFormatSupported } from "miniaudio_node";
 
 // Initialize audio device
@@ -33,11 +34,11 @@ async function savePlayerState(state: any) {
         is_muted: state.is_muted,
         last_played_at: new Date().toISOString()
     };
-    await storage.set("player_state", data);
+    await storage.set(STORAGE_KEYS.PLAYER_STATE, data);
 }
 
 async function loadPlayerState(state: any, songs: Song[]) {
-    const data = await storage.get<PlayerStateData>("player_state");
+    const data = await storage.get<PlayerStateData>(STORAGE_KEYS.PLAYER_STATE);
     if (data) {
         state.current_index = data.current_index ?? 0;
         state.progress = data.progress ?? 0.0;
@@ -55,6 +56,7 @@ async function loadPlayerState(state: any, songs: Song[]) {
         }
         console.log("Player state loaded", data);
     }
+    return data;
 }
 
 /**
@@ -64,8 +66,32 @@ function getTrackPath(song: Song): string {
     return song.path || "";
 }
 
+let songs: Song[] = await storage.get<Song[]>(STORAGE_KEYS.SONGS) || [];
+async function playTrack(index: number,state: any) {
+            if (index < 0 || index >= songs.length) return;
+            
+            state.current_index = index;
+            const song = songs[index];
+            if (song) {
+                state.current_title = song.title;
+                state.current_artist = song.artist;
+                state.current_album = song.album;
+                state.current_duration = song.duration;
+            }
+            state.progress = 0.0;
+            state.current_time = 0;
+            
+            // Play the selected track if in playing state
+            if (state.is_playing && song) {
+                const trackPath = getTrackPath(song);
+            if (trackPath) {
+                    playlist.setIndex(index)
+                    await playlist.playCurrentTrack()
+                }
+            }
+            await savePlayerState(state);
+}
 async function main() {
-    let songs: Song[] = await storage.get<Song[]>("songs") || [];
     
     // Initialize audio with existing songs
     if (songs.length > 0) {
@@ -81,24 +107,24 @@ async function main() {
     }
     
     try {
-        const ui = (await slint.loadFile("src/ui/main.slint")) as unknown as SlintModule;
+        const ui = (await slint.loadFile(UI_PATHS.MAIN_WINDOW)) as unknown as SlintModule;
         const window = new ui.MainWindow();
         const state = window.PlayerState;         
 
         // Set up event listeners for playlist
-        playlist.on("trackStart", (track, index) => {
+        playlist.on(TrackEvents.TRACK_START, (track, index) => {
             console.log(`🎵 Started playing track ${index + 1}`);
         });
         
-        playlist.on("trackEnd", (track, index, reason) => {
+        playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
             console.log(`Track ${index + 1} ended: ${reason}`);
-            if (reason === "completed") {
+            if (reason === TrackEndReason.COMPLETED) {
                 state.progress = 0.0;
                 state.current_time = 0;
             }
         });
         
-        playlist.on("playlistEnd", () => {
+        playlist.on(TrackEvents.PLAYLIST_END, () => {
             console.log("Playlist ended");
             state.is_playing = false;
             state.progress = 0.0;
@@ -116,7 +142,7 @@ async function main() {
                     state.current_time = Math.round(currentTime);
                 }
             }
-        }, 500);
+        }, PLAYBACK_DEFAULTS.PROGRESS_INTERVAL_MS);
         
         // Toggle play/pause
         state.toggle_play = async () => {
@@ -229,27 +255,7 @@ async function main() {
         
         // Select track callback
         state.select_track = async (index: number) => {
-            if (index < 0 || index >= songs.length) return;
-            
-            state.current_index = index;
-            const song = songs[index];
-            if (song) {
-                state.current_title = song.title;
-                state.current_artist = song.artist;
-                state.current_album = song.album;
-                state.current_duration = song.duration;
-            }
-            state.progress = 0.0;
-            state.current_time = 0;
-            
-            // Play the selected track if in playing state
-            if (state.is_playing && song) {
-                const trackPath = getTrackPath(song);
-            if (trackPath) {
-                    await playlist.goToTrack(index);
-                }
-            }
-            await savePlayerState(state);
+            playTrack(index,state);
         };
         
         // Set volume callback
@@ -284,8 +290,10 @@ async function main() {
         };
         
         // Load saved player state
-        await loadPlayerState(state, songs);
-        
+        const store_data = await loadPlayerState(state, songs);
+        if (store_data) {
+            playTrack(store_data.current_index,state);
+        }
         // Apply saved volume
         playlist.setVolume(state.is_muted ? 0 : state.volume);
         

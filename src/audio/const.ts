@@ -7,33 +7,22 @@ export enum TrackEvents {
     TRACK_END = "trackEnd",
     PLAYLIST_END = "playlistEnd",
 }
-/*
-  on(
-    event: "trackStart",
-    callback: (track: Track, index: number) => void,
-  ): void;
-  on(
-    event: "trackEnd",
-    callback: (
-      track: Track,
-      index: number,
-      reason: "completed" | "manual",
-    ) => void,
-  ): void;
-  on(event: "playlistEnd", callback: () => void): void;
-  on(event: string, callback: any): void {
-    switch (event) {
-      case "trackStart":
-        this.onTrackStart = callback;
-        break;
-      case "trackEnd":
-        this.onTrackEnd = callback;
-        break;
-      case "playlistEnd":
-        this.onPlaylistEnd = callback;
-        break;
-    }
-  }
 
+// Storage keys
+export const STORAGE_KEYS = {
+    PLAYER_STATE: "player_state",
+    SONGS: "songs",
+} as const;
 
-*/
+// UI paths
+export const UI_PATHS = {
+    MAIN_WINDOW: "src/ui/main.slint",
+} as const;
+
+// Playback defaults
+export const PLAYBACK_DEFAULTS = {
+    DEFAULT_VOLUME: 0.7,
+    PROGRESS_INTERVAL_MS: 500,
+    MONITOR_INTERVAL_MS: 500,
+    SEEK_DELAY_MS: 100,
+} as const;

@@ -6,6 +6,7 @@ import {
 } from "miniaudio_node";
 import type { AudioPlayerConfig } from "miniaudio_node";
 import Logger from "../utils/logger";
+import { TrackEndReason, TrackEvents, PLAYBACK_DEFAULTS } from "./const";
 export type Track = string | Buffer;
 /**
  * Playlist manager class for handling multiple audio files and buffers
@@ -26,7 +27,7 @@ export class PlaylistManager {
   private onTrackEnd?: (
     track: Track,
     index: number,
-    reason: "completed" | "manual",
+    reason: TrackEndReason,
   ) => void;
   private onPlaylistEnd?: () => void;
 
@@ -39,38 +40,28 @@ export class PlaylistManager {
   warn(name: string, ...args: any[]) {
     Logger.warn(name, ...args);
   }
+  setIndex(index: number) {
+    if (index >= 0 && index < this.tracks.length) {
+      this.currentTrackIndex = index;
+    }
+  }
   /**
    * Load multiple tracks into playlist
    */
   async loadTracks(tracks: Track[]): Promise<void> {
-    this.log("loadTracks", {tracks});
-
-    const validTracks: Track[] = [];
-
-    for (const track of tracks) {
-      if (typeof track === "string") {
-        const extension = track.split(".").pop()?.toLowerCase();
-        if (!extension || !isFormatSupported(extension)) {
-          this.warn(`Unsupported format or invalid extension: ${track}`);
-          continue;
+      const validTracks: Track[] = [];
+      for (const track of tracks) {
+        if (typeof track === "string") {
+          const extension = track.split(".").pop()?.toLowerCase();
+          if (extension && isFormatSupported(extension)) {
+            validTracks.push(track);
+          }
+        } else {
+          validTracks.push(track);
         }
-
-        // Check file exists
-        const fs = await import("node:fs");
-        if (!fs.existsSync(track)) {
-          this.warn(`File not found: ${track}`);
-          continue;
-        }
-        validTracks.push(track);
-      } else if (Buffer.isBuffer(track)) {
-        // Assume buffers are valid audio data (or let player fail later)
-        validTracks.push(track);
       }
+      this.tracks = validTracks;
     }
-
-    this.tracks = validTracks;
-    this.log("loadTracks", {tracks: this.tracks.length});
-  }
 
   /**
    * Add a single track to the end of the playlist
@@ -96,53 +87,27 @@ export class PlaylistManager {
   /**
    * Play current track with lock mechanism to prevent race conditions
    */
-  async playCurrentTrack(): Promise<void> {
-    if (this.tracks.length === 0) {
-      throw new Error("No tracks loaded");
-    }
-    console.log("playCurrentTrack")
+async playCurrentTrack(): Promise<void> {
+    if (this.tracks.length === 0) return;
 
-    const currentTrack = this.tracks[this.currentTrackIndex];
-    if (!currentTrack) return;
+    const track = this.tracks[this.currentTrackIndex];
     try {
-      if (typeof currentTrack === "string") {
-        if (!currentTrack || currentTrack.trim() === "") {
-          console.error("error",{currentTrack});
-          return;
-        }
-
-        this.player.loadFile(currentTrack);
-
-        // Show track metadata for files and cache duration
-        const metadata = getAudioMetadata(currentTrack);
-        console.log({metadata});
-      } else if (Buffer.isBuffer(currentTrack)) {
-        if (currentTrack.length === 0) {
-          console.error("error",{currentTrack});
-          return;
-        }
-
-        const bufferData = Array.from(currentTrack);
-        this.player.loadBuffer(bufferData);
+      if (typeof track === "string") {
+        this.player.loadFile(track);
       } else {
-        console.error("error",{error: "Invalid track format"});
-        return;
+        if (!track){
+          this.warn('track is undefined')
+          return
+        }
+        this.player.loadBuffer(Array.from(track));
       }
 
-      setTimeout(()=>this.player.play(), 100);
-
-      // Notify listeners
-      if (this.onTrackStart) {
-        this.onTrackStart(currentTrack, this.currentTrackIndex);
-      }
-
-      // Start monitoring playback with proper interval management
+      // Small delay to ensure miniaudio device is ready
+      setTimeout(() => this.player.play(), PLAYBACK_DEFAULTS.SEEK_DELAY_MS);
       this.monitorPlayback();
-    } catch (error) {
-      console.error({error});
-      throw error;
+    } catch (e) {
+      console.error("Playback failed", e);
     }
-    
   }
 
   /**
@@ -150,8 +115,6 @@ export class PlaylistManager {
    */
   private monitorPlayback(): void {
     this.clearMonitorInterval();
-
-    const checkIntervalMs = 500;
 
     this.monitorInterval = setInterval(() => {
       if (this.isStopping) {
@@ -166,7 +129,7 @@ export class PlaylistManager {
 
           const currentTrack = this.tracks[this.currentTrackIndex];
           if (currentTrack && this.onTrackEnd) {
-            this.onTrackEnd(currentTrack, this.currentTrackIndex, "completed");
+            this.onTrackEnd(currentTrack, this.currentTrackIndex, TrackEndReason.COMPLETED);
           }
 
           setImmediate(() => {
@@ -179,7 +142,7 @@ export class PlaylistManager {
         console.error({error});
         this.clearMonitorInterval();
       }
-    }, checkIntervalMs);
+    }, PLAYBACK_DEFAULTS.MONITOR_INTERVAL_MS);
   }
 
   /**
@@ -426,27 +389,27 @@ export class PlaylistManager {
    * Event handlers
    */
   on(
-    event: "trackStart",
+    event: TrackEvents.TRACK_START,
     callback: (track: Track, index: number) => void,
   ): void;
   on(
-    event: "trackEnd",
+    event: TrackEvents.TRACK_END,
     callback: (
       track: Track,
       index: number,
-      reason: "completed" | "manual",
+      reason: TrackEndReason,
     ) => void,
   ): void;
-  on(event: "playlistEnd", callback: () => void): void;
+  on(event: TrackEvents.PLAYLIST_END, callback: () => void): void;
   on(event: string, callback: any): void {
     switch (event) {
-      case "trackStart":
+      case TrackEvents.TRACK_START:
         this.onTrackStart = callback;
         break;
-      case "trackEnd":
+      case TrackEvents.TRACK_END:
         this.onTrackEnd = callback;
         break;
-      case "playlistEnd":
+      case TrackEvents.PLAYLIST_END:
         this.onPlaylistEnd = callback;
         break;
     }
@@ -455,15 +418,15 @@ export class PlaylistManager {
   /**
    * Remove event handlers
    */
-  removeListener(event: "trackStart" | "trackEnd" | "playlistEnd"): void {
+  removeListener(event: TrackEvents): void {
     switch (event) {
-      case "trackStart":
+      case TrackEvents.TRACK_START:
         this.onTrackStart = undefined;
         break;
-      case "trackEnd":
+      case TrackEvents.TRACK_END:
         this.onTrackEnd = undefined;
         break;
-      case "playlistEnd":
+      case TrackEvents.PLAYLIST_END:
         this.onPlaylistEnd = undefined;
         break;
     }
