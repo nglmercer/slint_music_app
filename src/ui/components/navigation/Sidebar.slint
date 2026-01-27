@@ -61,15 +61,16 @@ component NavItem {
 export component Sidebar {
     in property <string> current-view: "player";
     in-out property <bool> is-collapsed: false;
-    
-    callback view-changed(string);
-    
+    in property <bool> is-mobile: false;
     property <length> sidebar-width: root.is-collapsed ? 80px : 280px;
     
-    width: root.sidebar-width;
+    property <length> effective-width: root.is-collapsed || root.is-mobile ? 80px : 280px;
     
-    animate sidebar-width { duration: 300ms; easing: ease-in-out; }
-    
+    width: effective-width;
+    animate effective-width { duration: 300ms; easing: ease-in-out; }
+
+    callback view-changed(string);
+
     Rectangle {
         background: Theme.bg-secondary;
         
@@ -213,4 +214,6 @@ export component Sidebar {
             }
         }
     }
+
+    
 }

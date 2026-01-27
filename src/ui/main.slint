@@ -9,8 +9,8 @@ import { MiniPlayer } from "./components/player/MiniPlayer.slint";
 
 export component MainWindow inherits Window {
     title: "Slint Music Player";
-    min-width: 1000px;
-    min-height: 700px;
+    min-width: 480px;
+    min-height: 600px;
     preferred-width: 1200px;
     preferred-height: 800px;
     background: Theme.bg-primary;
@@ -18,14 +18,24 @@ export component MainWindow inherits Window {
     // Propiedades locales
     property <bool> show-mini-player: false;
     property <bool> show-playlist: true;
-    
+    property <bool> is-mobile: root.width < 700px;
+    if !root.is-mobile : Sidebar {
+        current-view: PlayerState.current-view;
+        view-changed(view) => {
+            PlayerState.change-view(view);
+        }
+    }
+    if !root.is-mobile : Rectangle {
+        width: 1px;
+        background: Theme.border;
+    }
     HorizontalLayout {
         spacing: 0px;
         
         // Sidebar
         Sidebar {
             current-view: PlayerState.current-view;
-            
+            is-mobile: root.is-mobile;
             view-changed(view) => {
                 PlayerState.change-view(view);
             }
@@ -225,6 +235,11 @@ export component MainWindow inherits Window {
                     PlayerState.clear-playlist()
                 }
             }
+        }
+    }
+    init => {
+        if (root.is-mobile) {
+            PlayerState.current-view = "player";
         }
     }
 }

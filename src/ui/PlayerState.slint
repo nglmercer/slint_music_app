@@ -19,9 +19,9 @@ export global PlayerState {
     
     // Información de la canción actual
     in-out property <int> current-index: 0;
-    in-out property <string> current-title: "Midnight City";
-    in-out property <string> current-artist: "M83";
-    in-out property <string> current-album: "Hurry Up, We're Dreaming";
+    in-out property <string> current-title: "Select a Track";
+    in-out property <string> current-artist: "unknown";
+    in-out property <string> current-album: "unknown";
     in-out property <int> current-duration: 243; // segundos
     
     // Progreso y volumen
@@ -35,7 +35,7 @@ export global PlayerState {
 
     ];
     
-    // Vista actual
+    in-out property <string> media-query: "";
     in-out property <string> current-view: "player"; // player, playlist, search, settings
     
     // Callbacks
