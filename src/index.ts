@@ -72,9 +72,9 @@ async function main() {
         const trackPaths = songs.map(s => s.path).filter(p => p && isFormatSupported(p.split(".").pop()?.toLowerCase() || ""));
         console.log("🎵 Loading tracks:", songs.length, "songs, valid paths:", trackPaths.length);
         if (trackPaths.length > 0) {
-            console.log("📂 First track:", trackPaths[0]);
+            console.log("First track:", trackPaths[0]);
             await playlist.loadTracks(trackPaths);
-            console.log("✅ Playlist loaded with", playlist.getTotalTracks(), "tracks");
+            console.log("playlist", playlist.getTotalTracks(), "tracks");
         }
     } else {
         console.log("⚠️  No songs found in storage");
@@ -83,8 +83,8 @@ async function main() {
     try {
         const ui = (await slint.loadFile("src/ui/main.slint")) as unknown as SlintModule;
         const window = new ui.MainWindow();
-        const state = window.PlayerState; 
-        
+        const state = window.PlayerState;         
+
         // Set up event listeners for playlist
         playlist.on("trackStart", (track, index) => {
             console.log(`🎵 Started playing track ${index + 1}`);

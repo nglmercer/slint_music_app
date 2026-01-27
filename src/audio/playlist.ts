@@ -5,9 +5,8 @@ import {
   getAudioMetadata,
 } from "miniaudio_node";
 import type { AudioPlayerConfig } from "miniaudio_node";
-
+import Logger from "../utils/logger";
 export type Track = string | Buffer;
-
 /**
  * Playlist manager class for handling multiple audio files and buffers
  * with race condition prevention and proper state management.
@@ -34,12 +33,17 @@ export class PlaylistManager {
   constructor(options?: AudioPlayerConfig | undefined) {
     this.player = createAudioPlayer(options);
   }
-
+  log(name: string, ...args: any[]) {
+    Logger.info(name, ...args);
+  }
+  warn(name: string, ...args: any[]) {
+    Logger.warn(name, ...args);
+  }
   /**
    * Load multiple tracks into playlist
    */
   async loadTracks(tracks: Track[]): Promise<void> {
-    console.log(`📚 Loading ${tracks.length} tracks into playlist...`);
+    this.log("loadTracks", {tracks});
 
     const validTracks: Track[] = [];
 
@@ -47,14 +51,14 @@ export class PlaylistManager {
       if (typeof track === "string") {
         const extension = track.split(".").pop()?.toLowerCase();
         if (!extension || !isFormatSupported(extension)) {
-          console.warn(`⚠️  Unsupported format or invalid extension: ${track}`);
+          this.warn(`Unsupported format or invalid extension: ${track}`);
           continue;
         }
 
         // Check file exists
         const fs = await import("node:fs");
         if (!fs.existsSync(track)) {
-          console.warn(`⚠️  File not found: ${track}`);
+          this.warn(`File not found: ${track}`);
           continue;
         }
         validTracks.push(track);
@@ -65,7 +69,7 @@ export class PlaylistManager {
     }
 
     this.tracks = validTracks;
-    console.log(`✅ Loaded ${this.tracks.length} valid tracks`);
+    this.log("loadTracks", {tracks: this.tracks.length});
   }
 
   /**
@@ -96,14 +100,14 @@ export class PlaylistManager {
     if (this.tracks.length === 0) {
       throw new Error("No tracks loaded");
     }
-
+    console.log("playCurrentTrack")
 
     const currentTrack = this.tracks[this.currentTrackIndex];
     if (!currentTrack) return;
     try {
       if (typeof currentTrack === "string") {
         if (!currentTrack || currentTrack.trim() === "") {
-          console.error("❌ Empty string track path");
+          console.error("error",{currentTrack});
           return;
         }
 
@@ -114,19 +118,18 @@ export class PlaylistManager {
         console.log({metadata});
       } else if (Buffer.isBuffer(currentTrack)) {
         if (currentTrack.length === 0) {
-          console.error("❌ Buffer track is empty");
+          console.error("error",{currentTrack});
           return;
         }
 
         const bufferData = Array.from(currentTrack);
-        await this.player.loadBuffer(bufferData);
+        this.player.loadBuffer(bufferData);
       } else {
-        console.error({error: "Invalid track format"});
+        console.error("error",{error: "Invalid track format"});
         return;
       }
 
-      // Play the track
-      await this.player.play();
+      setTimeout(()=>this.player.play(), 100);
 
       // Notify listeners
       if (this.onTrackStart) {
@@ -211,8 +214,6 @@ export class PlaylistManager {
       }
     }
 
-    // Small delay to prevent immediate successive calls and allow clean transition
-    await new Promise((resolve) => setTimeout(resolve, 50));
     await this.playCurrentTrack();
   }
 
@@ -258,7 +259,7 @@ export class PlaylistManager {
 
       this.player.play();
       this.monitorPlayback();
-      console.log("▶️  Resumed from pause");
+      this.log("Resume");
       return;
     }
 
@@ -332,7 +333,7 @@ export class PlaylistManager {
    */
   setVolume(volume: number): void {
     if (volume < 0 || volume > 1) {
-      console.warn("⚠️  Volume must be between 0.0 and 1.0");
+      this.warn("Volume must be between 0.0 and 1.0");
       return;
     }
     this.player.setVolume(volume);
@@ -346,7 +347,7 @@ export class PlaylistManager {
    */
   async seek(position: number): Promise<void> {
     if (this.tracks.length === 0) {
-      console.warn("⚠️  No tracks to seek in");
+      this.warn("No tracks to seek in");
       return;
     }
 
@@ -358,15 +359,12 @@ export class PlaylistManager {
     }
     const seekPosition = duration * position;
     if (duration <= 0  || seekPosition < 0 || seekPosition > duration) {
-      console.warn({
-        error: "invalid seek value",
-        values
-      })
+      this.warn("invalid seek value",{values});
       return;
     }
 
     try {
-      this.player.seekTo(Number(seekPosition.toFixed(0)));
+        this.player.seekTo(Math.round(seekPosition));
     } catch (error) {
       console.error({error});
     }
