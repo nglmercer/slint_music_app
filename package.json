@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "miniaudio_node": "^1.0.4",
+    "music-metadata": "^11.11.0",
     "slint-ui": "^1.14.1"
   }
 }
