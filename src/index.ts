@@ -3,8 +3,9 @@ import type { SlintModule } from "./types/type";
 import { selectFolder } from "./rfd/main";
 import { scanExternalFolder } from "./files/scanner";
 import type { Song } from "./types/type";
-let songs: Song[] = [];
+import { storage } from "./files/storage";
 async function main() {
+    let songs: Song[] = await storage.get<Song[]>("songs") || [];
     try {
         const ui = (await slint.loadFile("src/ui/main.slint")) as unknown as SlintModule;
         const window = new ui.MainWindow();
@@ -17,6 +18,7 @@ async function main() {
                 state.is_playing = !state.is_playing; // 
                 console.log("Is Playing:", state.is_playing);
             };
+            state.playlist = songs;
             state.add_song = async() => {
                 try {
 
@@ -24,6 +26,7 @@ async function main() {
                     if (!data)return;
                     songs = await scanExternalFolder(data.path())
                     state.playlist = songs;
+                    await storage.set("songs", songs);
                     console.log('add_to_playlist',data.name(),data.path())
                     const keys = songs.map((e) =>{
                         return Object.keys(e)
