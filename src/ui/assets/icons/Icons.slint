@@ -13,7 +13,7 @@ export component SvgIcon {
         height: root.size;
         vertical-alignment: center;
         horizontal-alignment: center;
-        
+        colorize: root.color;
         source: root.icon == "play" ? @image-url("play.svg") :
                root.icon == "pause" ? @image-url("pause.svg") :
                root.icon == "next" ? @image-url("next.svg") :
@@ -21,6 +21,13 @@ export component SvgIcon {
                root.icon == "volume" ? @image-url("volume.svg") :
                root.icon == "mute" ? @image-url("mute.svg") :
                root.icon == "shuffle" ? @image-url("shuffle.svg") :
-               @image-url("repeat.svg");
+               root.icon == "repeat" ? @image-url("repeat.svg") :
+               root.icon == "logo" ? @image-url("logo.svg") :
+               root.icon == "home" ? @image-url("home.svg") :
+               root.icon == "search" ? @image-url("search.svg") :
+               root.icon == "library" ? @image-url("library.svg") :
+               root.icon == "heart" ? @image-url("heart.svg") :
+               root.icon == "settings" ? @image-url("settings.svg") :
+               @image-url("play.svg");
     }
 }

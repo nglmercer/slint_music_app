@@ -10,7 +10,7 @@ export component IconButton {
     in property <bool> is-disabled: false;
     in property <length> size: 48px;
     in property <length> icon-size: 20px;
-    in property <color> custom-color;
+    in property <color> custom-color; // Color personalizado
     in property <string> tooltip: "";
     
     // Callback
@@ -20,56 +20,54 @@ export component IconButton {
     property <bool> is-hovered: touch.has-hover;
     property <bool> is-pressed: touch.pressed;
     
+    // Lógica de color para el icono
+    // Si hay custom-color lo usa, si no, usa blanco para primary o el texto estándar para el resto
+    property <color> icon-tint: root.is-disabled ? Theme.text-disabled : 
+                               root.custom-color != transparent ? root.custom-color :
+                               root.is-primary ? Colors.white : Theme.text-primary;
+
     min-width: root.size;
     min-height: root.size;
     
-    // Contenedor del botón
     container := Rectangle {
         width: root.size;
         height: root.size;
         border-radius: root.size / 2;
         
+        // Prioridad de fondo: Disabled > Primary > Custom (si existe) > Active/Hover > Secondary
         background: root.is-disabled ? Theme.bg-tertiary :
                    root.is-primary ? Theme.primary :
                    root.is-active ? Theme.bg-hover :
-                   root.is-hovered ? Theme.bg-hover :
+                   root.is-hovered ? Theme.bg-hover : 
                    Theme.bg-secondary;
         
         border-width: root.is-active ? 2px : 0px;
-        border-color: Theme.primary;
+        border-color: root.custom-color != transparent ? root.custom-color : Theme.primary;
         
         animate background { duration: 200ms; easing: ease-in-out; }
-        animate border-width { duration: 150ms; }
         
         drop-shadow-blur: root.is-primary ? 12px : 0px;
         drop-shadow-color: Theme.shadow;
         
-        // Contenedor para centrar el icono
         VerticalLayout {
-            width: root.size;
-            height: root.size;
             alignment: center;
-            
-            // Icono SVG
             SvgIcon {
                 icon: root.icon;
                 size: root.icon-size;
+                // Aplicamos el color aquí
+                
             }
         }
         
-        // Efecto de presión - mover todo el botón
         y: root.is-pressed ? 1px : 0px;
         animate y { duration: 100ms; easing: ease-out; }
         
-        // Área táctil
         touch := TouchArea {
             enabled: !root.is-disabled;
-            clicked => {
-                root.clicked();
-            }
+            clicked => { root.clicked(); }
         }
     }
-    
+
     // Tooltip (opcional)
     if root.tooltip != "" && root.is-hovered : Rectangle {
         y: -35px;
