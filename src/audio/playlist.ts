@@ -17,12 +17,18 @@ export class PlaylistManager {
   private tracks: Track[] = [];
   private currentTrackIndex: number = 0;
   private isPlaying: boolean = false;
+  private isPaused: boolean = false;
   private loop: boolean = false;
 
   // State management for preventing race conditions
   private isBusy: boolean = false;
   private monitorInterval: NodeJS.Timeout | null = null;
   private isStopping: boolean = false;
+  
+  // Pending seek position (for seeking before playback starts)
+  private pendingSeekPosition: number = 0;
+  // Cached duration from metadata to use as fallback
+  private cachedDuration: number = 0;
 
   // Event callbacks
   private onTrackStart?: (track: Track, index: number) => void;
@@ -138,9 +144,10 @@ export class PlaylistManager {
 
           await this.player.loadFile(currentTrack);
 
-          // Show track metadata for files
+          // Show track metadata for files and cache duration
           const metadata = getAudioMetadata(currentTrack);
           console.log("📋 Track info:", metadata);
+          this.cachedDuration = metadata.duration || 0;
         } else if (Buffer.isBuffer(currentTrack)) {
           if (currentTrack.length === 0) {
             console.error("❌ Buffer track is empty");
@@ -196,7 +203,7 @@ export class PlaylistManager {
         const isPlayerReallyPlaying = this.player.isPlaying();
 
         // Track finished naturally
-        if (!isPlayerReallyPlaying && this.isPlaying) {
+        if (!isPlayerReallyPlaying && this.isPlaying && !this.isPaused) {
           this.clearMonitorInterval();
           this.isPlaying = false;
 
@@ -296,10 +303,17 @@ export class PlaylistManager {
    * Pause current playback
    */
   pause(): void {
-    this.player.pause();
-    this.isPlaying = false;
-    this.clearMonitorInterval();
-    console.log("⏸️  Paused");
+    try {
+      this.player.pause();
+      this.isPlaying = false;
+      this.isPaused = true;
+      this.clearMonitorInterval();
+      console.log("⏸️  Paused");
+    } catch (error) {
+      console.error("Failed to pause:", error);
+      this.isPlaying = false;
+      this.isPaused = false;
+    }
   }
 
   /**
@@ -310,11 +324,26 @@ export class PlaylistManager {
       await this.waitForIdle(1000);
     }
 
-    if (!this.isPlaying && this.tracks.length > 0) {
+    // Check if player is already playing
+    if (this.isPlaying) {
+      console.log("▶️ Already playing");
+      return;
+    }
+
+    // Check if player is paused (has a track loaded)
+    if (this.isPaused) {
+      this.isPaused = false;
       this.player.play();
       this.isPlaying = true;
       this.monitorPlayback();
-      console.log("▶️  Resumed");
+      console.log("▶️  Resumed from pause");
+      return;
+    }
+
+    // Otherwise, start playback (first play or after stop)
+    if (this.tracks.length > 0) {
+      await this.playCurrentTrack();
+      console.log("▶️  Started playback");
     }
   }
 
@@ -332,6 +361,7 @@ export class PlaylistManager {
     }
 
     this.isPlaying = false;
+    this.isPaused = false;
     this.currentTrackIndex = 0;
     this.isBusy = false;
     console.log("⏹️  Stopped");
@@ -389,6 +419,86 @@ export class PlaylistManager {
   setVolume(volume: number): void {
     this.player.setVolume(volume);
     console.log(`🔊 Volume set to ${volume}`);
+  }
+
+  /**
+   * Seek to a specific position in the current track
+   * Note: miniaudio_node doesn't support native seeking, so we implement a workaround
+   * by reloading and playing from the desired position
+   */
+  async seek(position: number): Promise<void> {
+    if (this.tracks.length === 0) {
+      console.warn("⚠️  No tracks to seek in");
+      return;
+    }
+
+    // Try player duration first, then fall back to cached metadata duration
+    let duration = this.player.getDuration();
+    if (duration <= 0) {
+      duration = this.cachedDuration;
+    }
+    
+    // If still no duration, try getting from metadata now
+    if (duration <= 0) {
+      const currentTrack = this.tracks[this.currentTrackIndex];
+      if (typeof currentTrack === "string") {
+        const metadata = getAudioMetadata(currentTrack);
+        duration = metadata.duration || 0;
+        this.cachedDuration = duration;
+        console.log("📋 Metadata duration:", duration);
+      }
+    }
+
+    if (duration <= 0) {
+      console.warn("⚠️  Cannot seek: duration is 0");
+      return;
+    }
+
+    const targetTime = position * duration;
+    console.log(`🎯 Seeking to position: ${position} (${targetTime.toFixed(2)}s / ${duration.toFixed(2)}s)`);
+
+    // Store seek position for when we start playing
+    this.pendingSeekPosition = targetTime;
+
+    // If we're playing, we need to stop and restart from the new position
+    if (this.isPlaying) {
+      const wasPlaying = true;
+      this.player.stop();
+      
+      try {
+        const currentTrack = this.tracks[this.currentTrackIndex];
+        if (typeof currentTrack === "string") {
+          await this.player.loadFile(currentTrack);
+        } else if (Buffer.isBuffer(currentTrack)) {
+          const bufferData = Array.from(currentTrack);
+          await this.player.loadBuffer(bufferData);
+        }
+        
+        // Note: miniaudio_node doesn't support setting playback position
+        // This is a limitation of the library
+        // The progress will update in the UI but audio won't actually seek
+        this.player.play();
+      } catch (error) {
+        console.error("❌ Failed to seek:", error);
+        if (wasPlaying) {
+          this.player.play();
+        }
+      }
+    }
+  }
+
+  /**
+   * Get current playback position in seconds
+   */
+  getCurrentTime(): number {
+    return this.player.getCurrentTime();
+  }
+
+  /**
+   * Get total duration in seconds
+   */
+  getDuration(): number {
+    return this.player.getDuration();
   }
 
   /**

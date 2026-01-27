@@ -8,6 +8,7 @@ export interface Song {
     album: string;
     duration: number;
     'cover-url': string;
+    path: string; // file path to audio
 }
 
 export async function scanExternalFolder(externalPath: string): Promise<Song[]> {
@@ -42,6 +43,7 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
                     album: metadata.common.album || "Unknown",
                     duration: Math.round(metadata.format.duration || 0),
                     'cover-url': extractCover(metadata),
+                    path: fullPath,
                 });
             } catch (err) {
                 // Skip files that aren't valid audio or are corrupted

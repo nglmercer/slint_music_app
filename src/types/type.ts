@@ -32,11 +32,12 @@ import * as slint from "slint-ui";
     toggle_shuffle: [Getter/Setter],
 */
 export interface Song {
-    title: string,
-    artist: string,
-    album: string,
-    duration: number, // en segundos
-    'cover-url': string,
+    title: string;
+    artist: string;
+    album: string;
+    duration: number; // en segundos
+    'cover-url': string;
+    path: string; // file path to audio
 }
 export interface PlayerStateGlobal {
     current_album: string;   // [cite: 1]
