@@ -16,20 +16,12 @@ export class PlaylistManager {
   private player: AudioPlayer;
   private tracks: Track[] = [];
   private currentTrackIndex: number = 0;
-  private isPlaying: boolean = false;
-  private isPaused: boolean = false;
   private loop: boolean = false;
 
   // State management for preventing race conditions
-  private isBusy: boolean = false;
   private monitorInterval: NodeJS.Timeout | null = null;
   private isStopping: boolean = false;
   
-  // Pending seek position (for seeking before playback starts)
-  private pendingSeekPosition: number = 0;
-  // Cached duration from metadata to use as fallback
-  private cachedDuration: number = 0;
-
   // Event callbacks
   private onTrackStart?: (track: Track, index: number) => void;
   private onTrackEnd?: (
@@ -101,87 +93,53 @@ export class PlaylistManager {
    * Play current track with lock mechanism to prevent race conditions
    */
   async playCurrentTrack(): Promise<void> {
-    // If already busy processing, skip this call to avoid race conditions
-    if (this.isBusy) {
-      console.log("⏭️  Operation in progress, skipping duplicate call");
-      return;
-    }
-
     if (this.tracks.length === 0) {
       throw new Error("No tracks loaded");
     }
 
-    this.isBusy = true;
-    this.isStopping = false;
 
+    const currentTrack = this.tracks[this.currentTrackIndex];
+    if (!currentTrack) return;
     try {
-      // Clean up any existing monitoring
-      this.clearMonitorInterval();
-
-      const currentTrack = this.tracks[this.currentTrackIndex];
-      if (!currentTrack) return;
-
-      const trackLabel =
-        typeof currentTrack === "string"
-          ? currentTrack
-          : `Buffer Track #${this.currentTrackIndex + 1}`;
-      console.log(
-        `🎵 Playing track ${this.currentTrackIndex + 1}/${this.tracks.length}: ${trackLabel}`,
-      );
-
-      // Stop any currently playing audio immediately (with small delay for clean transition)
-      if (this.isPlaying) {
-        await this.player.stop();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-
-      try {
-        if (typeof currentTrack === "string") {
-          if (!currentTrack || currentTrack.trim() === "") {
-            console.error("❌ Empty string track path");
-            return;
-          }
-
-          await this.player.loadFile(currentTrack);
-
-          // Show track metadata for files and cache duration
-          const metadata = getAudioMetadata(currentTrack);
-          console.log("📋 Track info:", metadata);
-          this.cachedDuration = metadata.duration || 0;
-        } else if (Buffer.isBuffer(currentTrack)) {
-          if (currentTrack.length === 0) {
-            console.error("❌ Buffer track is empty");
-            return;
-          }
-
-          // Convert Buffer to number[] as required by miniaudio_node loadBuffer
-          const bufferData = Array.from(currentTrack);
-          await this.player.loadBuffer(bufferData);
-          console.log("📋 Track info: [Memory Buffer]");
-        } else {
-          console.error("❌ Invalid track format");
+      if (typeof currentTrack === "string") {
+        if (!currentTrack || currentTrack.trim() === "") {
+          console.error("❌ Empty string track path");
           return;
         }
 
-        // Play the track
-        await this.player.play();
-        this.isPlaying = true;
+        this.player.loadFile(currentTrack);
 
-        // Notify listeners
-        if (this.onTrackStart) {
-          this.onTrackStart(currentTrack, this.currentTrackIndex);
+        // Show track metadata for files and cache duration
+        const metadata = getAudioMetadata(currentTrack);
+        console.log({metadata});
+      } else if (Buffer.isBuffer(currentTrack)) {
+        if (currentTrack.length === 0) {
+          console.error("❌ Buffer track is empty");
+          return;
         }
 
-        // Start monitoring playback with proper interval management
-        this.monitorPlayback();
-      } catch (error) {
-        console.error("❌ Failed to play track:", error);
-        this.isPlaying = false;
-        throw error;
+        const bufferData = Array.from(currentTrack);
+        await this.player.loadBuffer(bufferData);
+      } else {
+        console.error({error: "Invalid track format"});
+        return;
       }
-    } finally {
-      this.isBusy = false;
+
+      // Play the track
+      await this.player.play();
+
+      // Notify listeners
+      if (this.onTrackStart) {
+        this.onTrackStart(currentTrack, this.currentTrackIndex);
+      }
+
+      // Start monitoring playback with proper interval management
+      this.monitorPlayback();
+    } catch (error) {
+      console.error({error});
+      throw error;
     }
+    
   }
 
   /**
@@ -190,7 +148,6 @@ export class PlaylistManager {
   private monitorPlayback(): void {
     this.clearMonitorInterval();
 
-    // Longer interval to reduce CPU usage and avoid conflicts (500ms is reasonable)
     const checkIntervalMs = 500;
 
     this.monitorInterval = setInterval(() => {
@@ -199,21 +156,16 @@ export class PlaylistManager {
       }
 
       try {
-        // Check actual player state (async but miniaudio might be synchronous)
         const isPlayerReallyPlaying = this.player.isPlaying();
 
-        // Track finished naturally
-        if (!isPlayerReallyPlaying && this.isPlaying && !this.isPaused) {
+        if (!isPlayerReallyPlaying) {
           this.clearMonitorInterval();
-          this.isPlaying = false;
 
-          // Notify listeners about track completion
           const currentTrack = this.tracks[this.currentTrackIndex];
           if (currentTrack && this.onTrackEnd) {
             this.onTrackEnd(currentTrack, this.currentTrackIndex, "completed");
           }
 
-          // Use setImmediate to avoid promise chaining in interval callback
           setImmediate(() => {
             if (!this.isStopping) {
               this.nextTrack();
@@ -221,9 +173,8 @@ export class PlaylistManager {
           });
         }
       } catch (error) {
-        console.error("[Monitor] Error checking player state:", error);
+        console.error({error});
         this.clearMonitorInterval();
-        this.isPlaying = false;
       }
     }, checkIntervalMs);
   }
@@ -242,21 +193,15 @@ export class PlaylistManager {
    * Play next track in playlist
    */
   async nextTrack(): Promise<void> {
-    // Wait for any ongoing operation to complete
-    if (this.isBusy) {
-      console.log("⏭️  Operation in progress, delaying next track");
-      await this.waitForIdle(1000);
-    }
 
     this.currentTrackIndex++;
 
     if (this.currentTrackIndex >= this.tracks.length) {
       if (this.loop) {
         this.currentTrackIndex = 0;
-        console.log("🔄 Looping playlist");
+        console.log({looping: true});
       } else {
-        console.log("✅ End of playlist reached");
-        this.isPlaying = false;
+        console.log({end_of_playlist: true});
         this.clearMonitorInterval();
 
         if (this.onPlaylistEnd) {
@@ -275,9 +220,6 @@ export class PlaylistManager {
    * Play previous track
    */
   async previousTrack(): Promise<void> {
-    if (this.isBusy) {
-      await this.waitForIdle(1000);
-    }
 
     this.currentTrackIndex = Math.max(0, this.currentTrackIndex - 1);
     await this.playCurrentTrack();
@@ -291,10 +233,6 @@ export class PlaylistManager {
       throw new Error(`Invalid track index: ${index}`);
     }
 
-    if (this.isBusy) {
-      await this.waitForIdle(1000);
-    }
-
     this.currentTrackIndex = index;
     await this.playCurrentTrack();
   }
@@ -305,14 +243,10 @@ export class PlaylistManager {
   pause(): void {
     try {
       this.player.pause();
-      this.isPlaying = false;
-      this.isPaused = true;
       this.clearMonitorInterval();
       console.log("⏸️  Paused");
     } catch (error) {
       console.error("Failed to pause:", error);
-      this.isPlaying = false;
-      this.isPaused = false;
     }
   }
 
@@ -320,30 +254,16 @@ export class PlaylistManager {
    * Resume playback
    */
   async resume(): Promise<void> {
-    if (this.isBusy) {
-      await this.waitForIdle(1000);
-    }
+    if (this.data.duration > 0){
 
-    // Check if player is already playing
-    if (this.isPlaying) {
-      console.log("▶️ Already playing");
-      return;
-    }
-
-    // Check if player is paused (has a track loaded)
-    if (this.isPaused) {
-      this.isPaused = false;
       this.player.play();
-      this.isPlaying = true;
       this.monitorPlayback();
       console.log("▶️  Resumed from pause");
       return;
     }
 
-    // Otherwise, start playback (first play or after stop)
     if (this.tracks.length > 0) {
       await this.playCurrentTrack();
-      console.log("▶️  Started playback");
     }
   }
 
@@ -357,14 +277,10 @@ export class PlaylistManager {
     try {
       this.player.stop();
     } catch (error) {
-      console.error("Error stopping player:", error);
+      console.error({error});
     }
 
-    this.isPlaying = false;
-    this.isPaused = false;
     this.currentTrackIndex = 0;
-    this.isBusy = false;
-    console.log("⏹️  Stopped");
   }
 
   /**
@@ -385,11 +301,9 @@ export class PlaylistManager {
 
     const removed = this.tracks.splice(index, 1)[0];
 
-    // Adjust current index if needed
     if (index < this.currentTrackIndex) {
       this.currentTrackIndex--;
-    } else if (index === this.currentTrackIndex && this.isPlaying) {
-      // If removing currently playing track, stop and go to next
+    } else if (index === this.currentTrackIndex) {
       this.stop();
       if (
         this.tracks.length > 0 &&
@@ -400,7 +314,7 @@ export class PlaylistManager {
     }
 
     console.log(
-      `🗑️  Removed track at index ${index}. Remaining: ${this.tracks.length}`,
+      {removed: removed, currentTrackIndex: this.currentTrackIndex, tracksLength: this.tracks.length}
     );
     return removed || null;
   }
@@ -410,15 +324,19 @@ export class PlaylistManager {
    */
   setLoop(enabled: boolean): void {
     this.loop = enabled;
-    console.log(`🔄 Loop mode: ${enabled ? "ON" : "OFF"}`);
+    console.log({loop: this.loop});
   }
 
   /**
    * Set volume (0.0 to 1.0)
    */
   setVolume(volume: number): void {
+    if (volume < 0 || volume > 1) {
+      console.warn("⚠️  Volume must be between 0.0 and 1.0");
+      return;
+    }
     this.player.setVolume(volume);
-    console.log(`🔊 Volume set to ${volume}`);
+    console.log({volume});
   }
 
   /**
@@ -432,59 +350,27 @@ export class PlaylistManager {
       return;
     }
 
-    // Try player duration first, then fall back to cached metadata duration
     let duration = this.player.getDuration();
-    if (duration <= 0) {
-      duration = this.cachedDuration;
-    }
-    
-    // If still no duration, try getting from metadata now
-    if (duration <= 0) {
-      const currentTrack = this.tracks[this.currentTrackIndex];
-      if (typeof currentTrack === "string") {
-        const metadata = getAudioMetadata(currentTrack);
-        duration = metadata.duration || 0;
-        this.cachedDuration = duration;
-        console.log("📋 Metadata duration:", duration);
-      }
-    }
 
-    if (duration <= 0) {
-      console.warn("⚠️  Cannot seek: duration is 0");
+    const values = {
+      duration,
+      position,
+    }
+    const seekPosition = duration * position;
+    if (duration <= 0  || seekPosition < 0 || seekPosition > duration) {
+      console.warn({
+        error: "invalid seek value",
+        values
+      })
       return;
     }
 
-    const targetTime = position * duration;
-    console.log(`🎯 Seeking to position: ${position} (${targetTime.toFixed(2)}s / ${duration.toFixed(2)}s)`);
-
-    // Store seek position for when we start playing
-    this.pendingSeekPosition = targetTime;
-
-    // If we're playing, we need to stop and restart from the new position
-    if (this.isPlaying) {
-      const wasPlaying = true;
-      this.player.stop();
-      
-      try {
-        const currentTrack = this.tracks[this.currentTrackIndex];
-        if (typeof currentTrack === "string") {
-          await this.player.loadFile(currentTrack);
-        } else if (Buffer.isBuffer(currentTrack)) {
-          const bufferData = Array.from(currentTrack);
-          await this.player.loadBuffer(bufferData);
-        }
-        
-        // Note: miniaudio_node doesn't support setting playback position
-        // This is a limitation of the library
-        // The progress will update in the UI but audio won't actually seek
-        this.player.play();
-      } catch (error) {
-        console.error("❌ Failed to seek:", error);
-        if (wasPlaying) {
-          this.player.play();
-        }
-      }
+    try {
+      this.player.seekTo(Number(seekPosition.toFixed(0)));
+    } catch (error) {
+      console.error({error});
     }
+    
   }
 
   /**
@@ -523,13 +409,6 @@ export class PlaylistManager {
   }
 
   /**
-   * Get playing state
-   */
-  getIsPlaying(): boolean {
-    return this.isPlaying;
-  }
-
-  /**
    * Get playlist status
    */
   getStatus() {
@@ -539,10 +418,8 @@ export class PlaylistManager {
       currentTrack: this.currentTrackIndex + 1,
       currentTrackPath:
         typeof currentTrack === "string" ? currentTrack : "Buffer",
-      isPlaying: this.isPlaying,
       loop: this.loop,
       volume: this.player.getVolume(),
-      isBusy: this.isBusy,
       isStopping: this.isStopping,
     };
   }
@@ -604,26 +481,23 @@ export class PlaylistManager {
     this.onTrackStart = undefined;
     this.onTrackEnd = undefined;
     this.onPlaylistEnd = undefined;
-    console.log("🗑️  Playlist resources disposed");
+    console.log("Playlist disposed");
   }
-
-  /**
-   * Helper to wait until the manager is idle
-   */
-  private waitForIdle(timeoutMs: number = 2000): Promise<void> {
-    return new Promise((resolve) => {
-      const start = Date.now();
-      const check = () => {
-        if (!this.isBusy) {
-          resolve();
-        } else if (Date.now() - start > timeoutMs) {
-          console.warn("Timeout waiting for idle");
-          resolve();
-        } else {
-          setTimeout(check, 50);
-        }
-      };
-      check();
-    });
+  get data(){
+    const currentTime = this.player.getCurrentTime();
+    const duration = this.player.getDuration();
+    const volume = this.player.getVolume();
+    const isPlaying = this.player.isPlaying();
+    const state = this.player.getState();
+    const currentTrack = this.player.getCurrentFile();
+    return {
+      isPlaying,
+      currentTime,
+      duration,
+      progress: currentTime / duration,
+      volume,
+      state,
+      currentTrack
+    }
   }
 }

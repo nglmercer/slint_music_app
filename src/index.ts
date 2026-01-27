@@ -106,8 +106,8 @@ async function main() {
         });
         
         // Progress update interval
-        const progressInterval = setInterval(() => {
-            if (state.is_playing && playlist.getIsPlaying()) {
+        setInterval(() => {
+            if (state.is_playing) {
                 const currentTime = playlist.getCurrentTime();
                 const duration = playlist.getDuration();
                 if (duration > 0) {
@@ -120,49 +120,19 @@ async function main() {
         
         // Toggle play/pause
         state.toggle_play = async () => {
-            // Don't toggle if no songs in playlist
             if (songs.length === 0) {
-                console.log("⚠️  No songs in playlist");
+                console.log("⚠️  No songs in playlist");    
                 return;
             }
             
             state.is_playing = !state.is_playing;
-            console.log("▶️ Toggle play:", state.is_playing, "| Tracks:", playlist.getTotalTracks(), "| Playing:", playlist.getIsPlaying());
+            console.log({is_playing: state.is_playing});
             
             if (state.is_playing) {
-                // Check if we need to load a track first
-                if (!playlist.getIsPlaying() || playlist.getTotalTracks() === 0) {
-                    const currentSong = songs[state.current_index];
-                    console.log("🎵 Loading track:", state.current_index, currentSong?.title, currentSong?.path);
-                    if (currentSong && currentSong.path) {
-                        try {
-                            await playlist.goToTrack(state.current_index);
-                            console.log("✅ Track started");
-                        } catch (error) {
-                            console.error("Failed to play track:", error);
-                            state.is_playing = false;
-                        }
-                    }
-                } else {
-                    try {
-                        await playlist.resume();
-                        console.log("✅ Resumed");
-                    } catch (error) {
-                        console.error("Failed to resume:", error);
-                    }
-                }
+                await playlist.resume();
             } else {
-                // Only pause if actually playing
-                if (playlist.getIsPlaying()) {
-                    try {
-                        playlist.pause();
-                        console.log("⏸️ Paused");
-                    } catch (error) {
-                        console.error("Failed to pause:", error);
-                    }
-                }
+                await playlist.pause();
             }
-            console.log("📊 Final state:", { isPlaying: state.is_playing, playerPlaying: playlist.getIsPlaying() });
         };
         
         // Play callback
@@ -324,6 +294,7 @@ async function main() {
             const duration = playlist.getDuration() || state.current_duration;
             state.progress = position;
             state.current_time = Math.round(position * duration);
+            
             await savePlayerState(state);
             await playlist.seek(position);
         };
