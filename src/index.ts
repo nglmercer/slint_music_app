@@ -5,16 +5,7 @@ import { scanExternalFolder, type Song } from "./files/scanner";
 import { storage } from "./files/storage";
 import { PlaylistManager } from "./audio/playlist";
 import { STORAGE_KEYS, UI_PATHS, PLAYBACK_DEFAULTS, TrackEndReason, TrackEvents } from "./audio/const";
-import { initializeAudio, isFormatSupported } from "miniaudio_node";
 
-// Initialize audio device
-const audioInit = initializeAudio();
-if (audioInit) {
-    console.log("Audio device initialized:", audioInit);
-}
-
-// Initialize audio player
-const playlist = new PlaylistManager({ volume: 0.7 });
 // Player state interface for persistence
 interface PlayerStateData {
     current_index: number;
@@ -22,41 +13,107 @@ interface PlayerStateData {
     current_time: number;
     volume: number;
     is_muted: boolean;
+    is_shuffle: boolean;
+    is_repeat: boolean;
     last_played_at: string;
 }
 
-async function savePlayerState(state: any) {
+interface PlayerStateCallbacks {
+    toggle_play: () => Promise<void>;
+    play: () => Promise<void>;
+    pause: () => void;
+    next_track: () => Promise<void>;
+    previous_track: () => Promise<void>;
+    add_song: () => Promise<void>;
+    select_track: (index: number) => Promise<void>;
+    set_volume: (volume: number) => void;
+    toggle_mute: () => void;
+    toggle_shuffle: () => void;
+    toggle_repeat: () => void;
+    seek: (position: number) => Promise<void>;
+}
+
+interface PlayerState extends Omit<PlayerStateData, "last_played_at">, PlayerStateCallbacks {
+    current_title: string;
+    current_artist: string;
+    current_album: string;
+    current_duration: number;
+    is_playing: boolean;
+    playlist: Song[];
+}
+
+// Initialize audio player
+const playlist = new PlaylistManager({ volume: 0.7 });
+
+/**
+ * Update track info in state
+ */
+function updateTrackState(state: PlayerState, index: number): void {
+    const song = playlist.songs[index];
+    state.current_index = index;
+    
+    if (song) {
+        state.current_title = song.title;
+        state.current_artist = song.artist;
+        state.current_album = song.album;
+        state.current_duration = song.duration;
+    } else {
+        state.current_title = "";
+        state.current_artist = "";
+        state.current_album = "";
+        state.current_duration = 0;
+    }
+    
+    state.progress = 0.0;
+    state.current_time = 0;
+}
+
+/**
+ * Save player state to storage
+ */
+async function savePlayerState(state: PlayerState): Promise<void> {
     const data: PlayerStateData = {
         current_index: state.current_index,
         progress: state.progress,
         current_time: state.current_time,
         volume: state.volume,
         is_muted: state.is_muted,
+        is_shuffle: state.is_shuffle,
+        is_repeat: state.is_repeat,
         last_played_at: new Date().toISOString()
     };
     await storage.set(STORAGE_KEYS.PLAYER_STATE, data);
 }
 
-async function loadPlayerState(state: any, songs: Song[]) {
+/**
+ * Load player state from storage
+ */
+async function loadPlayerState(state: PlayerState): Promise<PlayerStateData | null> {
     const data = await storage.get<PlayerStateData>(STORAGE_KEYS.PLAYER_STATE);
-    if (data) {
-        state.current_index = data.current_index ?? 0;
-        state.progress = data.progress ?? 0.0;
-        state.current_time = data.current_time ?? 0;
-        state.volume = data.volume ?? 0.7;
-        state.is_muted = data.is_muted ?? false;
-        
-        // Update track info if songs exist
-        const song = songs[state.current_index];
-        if (song) {
-            state.current_title = song.title;
-            state.current_artist = song.artist;
-            state.current_album = song.album;
-            state.current_duration = song.duration;
-        }
-        console.log("Player state loaded", data);
-    }
+    if (!data) return null;
+    
+    state.current_index = data.current_index ?? 0;
+    state.progress = data.progress ?? 0.0;
+    state.current_time = data.current_time ?? 0;
+    state.volume = data.volume ?? 0.7;
+    state.is_muted = data.is_muted ?? false;
+    state.is_shuffle = data.is_shuffle ?? false;
+    state.is_repeat = data.is_repeat ?? false;
+    
+    updateTrackState(state, state.current_index);
+    console.log("Player state loaded", data);
+    
     return data;
+}
+
+/**
+ * Load songs from storage or scan music
+ */
+async function loadOrScanMusic(): Promise<void> {
+    const savedSongs = await storage.get<Song[]>(STORAGE_KEYS.SONGS);
+    if (savedSongs && savedSongs.length > 0) {
+        await playlist.loadSongs(savedSongs);
+    }
 }
 
 /**
@@ -66,250 +123,234 @@ function getTrackPath(song: Song): string {
     return song.path || "";
 }
 
-let songs: Song[] = await storage.get<Song[]>(STORAGE_KEYS.SONGS) || [];
-async function playTrack(index: number,state: any) {
-            if (index < 0 || index >= songs.length) return;
-            
-            state.current_index = index;
-            const song = songs[index];
-            if (song) {
-                state.current_title = song.title;
-                state.current_artist = song.artist;
-                state.current_album = song.album;
-                state.current_duration = song.duration;
-            }
+/**
+ * Play a track by index
+ */
+async function playTrack(state: PlayerState, index: number): Promise<void> {
+    if (index < 0 || index >= playlist.songs.length) return;
+    
+    updateTrackState(state, index);
+    
+    // Always prepare and play the track, regardless of is_playing state
+    const song = playlist.songs[index];
+    if (song) {
+        const trackPath = getTrackPath(song);
+        if (trackPath) {
+            playlist.setIndex(index);
+            await playlist.playCurrentTrack();
+        }
+    }
+    await savePlayerState(state);
+}
+
+/**
+ * Navigate to next track
+ */
+async function navigateTrack(state: PlayerState, direction: 'next' | 'previous'): Promise<void> {
+    const method = direction === 'next' ? playlist.nextTrack.bind(playlist) : playlist.previousTrack.bind(playlist);
+    await method();
+    
+    const newIndex = playlist.getCurrentIndex();
+    updateTrackState(state, newIndex);
+    
+    if (state.is_playing) {
+        await playlist.playCurrentTrack();
+    }
+    await savePlayerState(state);
+}
+
+/**
+ * Setup playlist event listeners
+ */
+function setupPlaylistListeners(state: PlayerState): void {
+    playlist.on(TrackEvents.TRACK_START, (track, index) => {
+        console.log(`🎵 Started playing track ${index + 1}`);
+    });
+    
+    playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
+        console.log(`Track ${index + 1} ended: ${reason}`);
+        if (reason === TrackEndReason.COMPLETED) {
             state.progress = 0.0;
             state.current_time = 0;
-            
-            // Play the selected track if in playing state
-            if (state.is_playing && song) {
-                const trackPath = getTrackPath(song);
-            if (trackPath) {
-                    playlist.setIndex(index)
-                    await playlist.playCurrentTrack()
-                }
-            }
-            await savePlayerState(state);
-}
-async function main() {
-    
-    // Initialize audio with existing songs
-    if (songs.length > 0) {
-        const trackPaths = songs.map(s => s.path).filter(p => p && isFormatSupported(p.split(".").pop()?.toLowerCase() || ""));
-        console.log("🎵 Loading tracks:", songs.length, "songs, valid paths:", trackPaths.length);
-        if (trackPaths.length > 0) {
-            console.log("First track:", trackPaths[0]);
-            await playlist.loadTracks(trackPaths);
-            console.log("playlist", playlist.getTotalTracks(), "tracks");
         }
-    } else {
-        console.log("⚠️  No songs found in storage");
-    }
+    });
+    
+    playlist.on(TrackEvents.PLAYLIST_END, () => {
+        console.log("Playlist ended");
+        state.is_playing = false;
+        state.progress = 0.0;
+        state.current_time = 0;
+    });
+}
+
+/**
+ * Setup progress update interval
+ */
+function setupProgressInterval(state: PlayerState): ReturnType<typeof setInterval> {
+    return setInterval(() => {
+        if (state.is_playing) {
+            const currentTime = playlist.getCurrentTime();
+            const duration = playlist.getDuration();
+            if (duration > 0) {
+                state.progress = currentTime / duration;
+                state.current_time = Math.round(currentTime);
+            }
+        }
+    }, PLAYBACK_DEFAULTS.PROGRESS_INTERVAL_MS);
+}
+
+/**
+ * Setup state callbacks
+ */
+function setupCallbacks(state: PlayerState): void {
+    // Toggle play/pause
+    state.toggle_play = async () => {            
+        state.is_playing = !state.is_playing;
+        console.log({ is_playing: state.is_playing });
+        
+        if (state.is_playing) {
+            await playlist.playCurrentTrack();
+        } else {
+            playlist.pause();
+        }
+    };
+    
+    // Play callback
+    state.play = async () => {
+        state.is_playing = true;
+        await playlist.resume();
+    };
+    
+    // Pause callback
+    state.pause = () => {
+        state.is_playing = false;
+        playlist.pause();
+    };
+    
+    // Next track
+    state.next_track = async () => {
+        await navigateTrack(state, 'next');
+    };
+    
+    // Previous track
+    state.previous_track = async () => {
+        await navigateTrack(state, 'previous');
+    };
+    
+    // Set playlist
+    state.playlist = playlist.songs;
+    
+    // Add songs callback
+    state.add_song = async () => {
+        try {
+            const data = await selectFolder();
+            if (!data) return;
+            
+            const newSongs = await scanExternalFolder(data.path());
+            playlist.songs = [...playlist.songs, ...newSongs];
+            state.playlist = playlist.songs;
+            await storage.set(STORAGE_KEYS.SONGS, playlist.songs);
+            
+            // Load new tracks into playlist
+            const newTrackPaths = newSongs.map(s => s.path).filter((p): p is string => !!p);
+            for (const path of newTrackPaths) {
+                await playlist.addTrack(path);
+            }
+            
+            console.log('add_to_playlist', data.name(), data.path());
+            await savePlayerState(state);
+        } catch (e) {
+            console.error({ e });
+        }
+    };
+    
+    // Select track callback
+    state.select_track = async (index: number) => {
+        await playTrack(state, index);
+    };
+    
+    // Set volume callback
+    state.set_volume = (volume: number) => {
+        state.volume = volume;
+        playlist.setVolume(volume);
+        savePlayerState(state);
+    };
+    
+    // Toggle mute callback
+    state.toggle_mute = () => {
+        state.is_muted = !state.is_muted;
+        playlist.setVolume(state.is_muted ? 0 : state.volume);
+        savePlayerState(state);
+    };
+    
+    // Toggle shuffle callback
+    state.toggle_shuffle = () => {
+        state.is_shuffle = !state.is_shuffle;
+        savePlayerState(state);
+    };
+    
+    // Toggle repeat callback
+    state.toggle_repeat = () => {
+        state.is_repeat = !state.is_repeat;
+        playlist.setLoop(state.is_repeat);
+        savePlayerState(state);
+    };
+    
+    // Implement seek callback
+    state.seek = async (position: number) => {
+        const duration = playlist.getDuration() || state.current_duration;
+        state.progress = position;
+        state.current_time = Math.round(position * duration);
+        await savePlayerState(state);
+        await playlist.seek(position);
+    };
+}
+
+async function main() {
+    await loadOrScanMusic();
     
     try {
         const ui = (await slint.loadFile(UI_PATHS.MAIN_WINDOW)) as unknown as SlintModule;
         const window = new ui.MainWindow();
-        const state = window.PlayerState;         
-
-        // Set up event listeners for playlist
-        playlist.on(TrackEvents.TRACK_START, (track, index) => {
-            console.log(`🎵 Started playing track ${index + 1}`);
-        });
+        const state = window.PlayerState as unknown as PlayerState;
         
-        playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
-            console.log(`Track ${index + 1} ended: ${reason}`);
-            if (reason === TrackEndReason.COMPLETED) {
-                state.progress = 0.0;
-                state.current_time = 0;
-            }
-        });
+        // Initialize state properties
+        state.is_playing = false;
+        state.is_shuffle = false;
+        state.is_repeat = false;
+        state.current_title = "";
+        state.current_artist = "";
+        state.current_album = "";
+        state.current_duration = 0;
         
-        playlist.on(TrackEvents.PLAYLIST_END, () => {
-            console.log("Playlist ended");
-            state.is_playing = false;
-            state.progress = 0.0;
-            state.current_time = 0;
-        });
+        // Setup event listeners
+        setupPlaylistListeners(state);
         
-        // Progress update interval
-        setInterval(() => {
-            if (state.is_playing) {
-                const currentTime = playlist.getCurrentTime();
-                const duration = playlist.getDuration();
-                if (duration > 0) {
-                    const progress = currentTime / duration;
-                    state.progress = progress;
-                    state.current_time = Math.round(currentTime);
-                }
-            }
-        }, PLAYBACK_DEFAULTS.PROGRESS_INTERVAL_MS);
+        // Setup callbacks
+        setupCallbacks(state);
         
-        // Toggle play/pause
-        state.toggle_play = async () => {
-            if (songs.length === 0) {
-                console.log("⚠️  No songs in playlist");    
-                return;
-            }
-            
-            state.is_playing = !state.is_playing;
-            console.log({is_playing: state.is_playing});
-            
-            if (state.is_playing) {
-                await playlist.resume();
-            } else {
-                await playlist.pause();
-            }
-        };
-        
-        // Play callback
-        state.play = async () => {
-            if (songs.length === 0) {
-                console.log("⚠️  No songs in playlist");
-                return;
-            }
-            
-            state.is_playing = true;
-            const currentSong = songs[state.current_index];
-            if (currentSong && currentSong.path) {
-                try {
-                    await playlist.goToTrack(state.current_index);
-                } catch (error) {
-                    console.error("Failed to play:", error);
-                    state.is_playing = false;
-                }
-            }
-        };
-        
-        // Pause callback
-        state.pause = () => {
-            state.is_playing = false;
-            playlist.pause();
-        };
-        
-        // Next track
-        state.next_track = async () => {
-            state.current_index = (state.current_index + 1) % songs.length;
-            const song = songs[state.current_index];
-            if (song) {
-                state.current_title = song.title;
-                state.current_artist = song.artist;
-                state.current_album = song.album;
-                state.current_duration = song.duration;
-            }
-            state.progress = 0.0;
-            state.current_time = 0;
-            
-            if (state.is_playing) {
-                await playlist.nextTrack();
-            }
-            await savePlayerState(state);
-        };
-        
-        // Previous track
-        state.previous_track = async () => {
-            state.current_index = Math.max(0, state.current_index - 1);
-            const song = songs[state.current_index];
-            if (song) {
-                state.current_title = song.title;
-                state.current_artist = song.artist;
-                state.current_album = song.album;
-                state.current_duration = song.duration;
-            }
-            state.progress = 0.0;
-            state.current_time = 0;
-            
-            if (state.is_playing) {
-                await playlist.previousTrack();
-            }
-            await savePlayerState(state);
-        };
-        
-        // Set playlist
-        state.playlist = songs;
-        
-        // Add songs callback
-        state.add_song = async() => {
-            try {
-                const data = await selectFolder();
-                if (!data) return;
-                
-                const newSongs = await scanExternalFolder(data.path());
-                songs = [...songs, ...newSongs];
-                state.playlist = songs;
-                await storage.set("songs", songs);
-                
-                // Load new tracks into playlist
-                const newTrackPaths = newSongs.map(s => s.path).filter(p => p);
-                if (newTrackPaths.length > 0) {
-                    for (const path of newTrackPaths) {
-                        await playlist.addTrack(path);
-                    }
-                }
-                
-                console.log('add_to_playlist', data.name(), data.path());
-                await savePlayerState(state);
-            } catch(e) {
-                console.error({e});
-            }
-        };
-        
-        // Select track callback
-        state.select_track = async (index: number) => {
-            playTrack(index,state);
-        };
-        
-        // Set volume callback
-        state.set_volume = (volume: number) => {
-            state.volume = volume;
-            playlist.setVolume(volume);
-            savePlayerState(state);
-        };
-        
-        // Toggle mute callback
-        state.toggle_mute = () => {
-            state.is_muted = !state.is_muted;
-            if (state.is_muted) {
-                playlist.setVolume(0);
-            } else {
-                playlist.setVolume(state.volume);
-            }
-            savePlayerState(state);
-        };
-        
-        // Toggle shuffle callback
-        state.toggle_shuffle = () => {
-            state.is_shuffle = !state.is_shuffle;
-            savePlayerState(state);
-        };
-        
-        // Toggle repeat callback
-        state.toggle_repeat = () => {
-            state.is_repeat = !state.is_repeat;
-            playlist.setLoop(state.is_repeat);
-            savePlayerState(state);
-        };
-        
-        // Load saved player state
-        const store_data = await loadPlayerState(state, songs);
-        if (store_data) {
-            playTrack(store_data.current_index,state);
-        }
         // Apply saved volume
         playlist.setVolume(state.is_muted ? 0 : state.volume);
         
-        // Implement seek callback
-        state.seek = async (position: number) => {
-            const duration = playlist.getDuration() || state.current_duration;
-            state.progress = position;
-            state.current_time = Math.round(position * duration);
-            
-            await savePlayerState(state);
-            await playlist.seek(position);
-        };
+        // Load saved player state
+        const hasSavedState = await loadPlayerState(state);
+        if (hasSavedState) {
+            playlist.loadState(storage, STORAGE_KEYS.PLAYER_STATE);
+        }
+        
+        // Start progress interval
+        const progressInterval = setupProgressInterval(state);
+        
+        // Play initial track if applicable
+        await playTrack(state, state.current_index);
         
         await window.run();
+        
+        // Cleanup
+        clearInterval(progressInterval);
     } catch (error) {
         console.error("Initialization Error:", error);
     }
 }
+
 main()

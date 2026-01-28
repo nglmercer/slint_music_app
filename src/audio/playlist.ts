@@ -9,7 +9,27 @@ import { TrackEndReason, TrackEvents, PLAYBACK_DEFAULTS } from "./const";
 import type { Song } from "../files/scanner";
 
 export type Track = string | Buffer;
+/**
+ * function
+ * `wait` 
+ */
+function throttle<T extends (...args: any[]) => void>(
+  func: T, 
+  limit: number
+): (...args: Parameters<T>) => void {
+  let inThrottle: boolean = false;
 
+  return function(this: any, ...args: Parameters<T>) {
+    if (!inThrottle) {
+      func.apply(this, args);
+      inThrottle = true;
+
+      setTimeout(() => {
+        inThrottle = false;
+      }, limit);
+    }
+  };
+}
 /**
  * Playlist manager class for handling multiple audio files and buffers
  * with race condition prevention and proper state management.
@@ -17,7 +37,7 @@ export type Track = string | Buffer;
 export class PlaylistManager {
   private player: AudioPlayer;
   private tracks: Track[] = [];
-  private songs: Song[] = []; // Store song metadata
+  public songs: Song[] = []; // Store song metadata (made public for access)
   private currentTrackIndex: number = 0;
   private loop: boolean = false;
 
@@ -360,8 +380,8 @@ export class PlaylistManager {
 
     const seekTime = duration * seekPosition;
     try {
-      this.player.seekTo(Math.round(seekTime));
-      console.log(`✅ Seeked to ${seekTime.toFixed(2)}s / ${duration.toFixed(2)}s (${(seekPosition * 100).toFixed(1)}%)`);
+        this.player.seekTo(Math.round(seekTime));
+        console.log(`✅ Seeked to ${seekTime.toFixed(2)}s / ${duration.toFixed(2)}s (${(seekPosition * 100).toFixed(1)}%)`);
     } catch (error) {
       console.error({error});
     }
