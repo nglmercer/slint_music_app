@@ -12,7 +12,6 @@ import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component PlayerView {
     in property <bool> compact-mode: false;
-    in property <image> current-cover-image; // Nueva propiedad para la carátula
 
     // Contenedor Principal
     VerticalLayout {
@@ -28,7 +27,6 @@ export component PlayerView {
             AlbumArt {
                 size: root.compact-mode ? 200px : 300px;
                 is-playing: PlayerState.is-playing;
-                cover-image: root.current-cover-image; // Pasar la imagen de carátula
                 clicked => { PlayerState.toggle-play(); }
             }
 

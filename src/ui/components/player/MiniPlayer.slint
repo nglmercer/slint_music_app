@@ -8,7 +8,6 @@ import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component MiniPlayer {
     in property <bool> show: true;
-    in property <image> current-cover-image; // Nueva propiedad para carátula
     
     callback expand-clicked();
     
@@ -49,7 +48,7 @@ export component MiniPlayer {
                     spacing: Theme.spacing-md;
                     min-width: 250px;
                     
-                    // Miniatura con soporte para imagen real
+                    // Miniatura placeholder
                     Rectangle {
                         width: 56px;
                         height: 56px;
@@ -57,16 +56,8 @@ export component MiniPlayer {
                         border-radius: Theme.radius-sm;
                         clip: true;
                         
-                        // Mostrar imagen si existe
-                        if root.current-cover-image.width > 0 : Image {
-                            source: root.current-cover-image;
-                            image-fit: cover;
-                            width: 100%;
-                            height: 100%;
-                        }
-                        
-                        // Fallback a icono SVG
-                        if root.current-cover-image.width <= 0 : SvgIcon {
+                        // Icono SVG por defecto
+                        SvgIcon {
                             icon: "logo";
                             size: 28px;
                             color: Theme.primary;

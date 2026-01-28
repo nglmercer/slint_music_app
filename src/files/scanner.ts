@@ -1,6 +1,7 @@
 import { Glob } from "bun";
 import { AudioDecoder, getAudioMetadata, isFormatSupported } from "miniaudio_node";
 import { join, isAbsolute, resolve } from "node:path";
+import { extractCoverArt, saveCoverArtToTemp, type CoverArtData } from "./cover-art";
 
 export interface Song {
     title: string;
@@ -11,6 +12,7 @@ export interface Song {
     path: string; // file path to audio
     sampleRate: number;
     channels: number;
+    coverArtPath?: string; // Ruta temporal a la carátula
 }
 
 export async function scanExternalFolder(externalPath: string): Promise<Song[]> {
@@ -52,15 +54,26 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
                 const artist = metadata.artist || extractArtist(fileName);
                 const album = metadata.album || extractAlbum(fileName);
 
+                // Extraer carátula usando music-metadata
+                const coverArt = await extractCoverArt(fullPath);
+                let coverArtPath = "";
+                
+                if (coverArt) {
+                    // Generar ID único para la canción
+                    const songId = Buffer.from(fullPath).toString("base64").replace(/[^a-zA-Z0-9]/g, "").substring(0, 20);
+                    coverArtPath = await saveCoverArtToTemp(coverArt, songId);
+                }
+
                 songs.push({
                     title,
                     artist,
                     album,
                     duration: Math.round(duration),
-                    'cover-url': "", // Library doesn't support cover art extraction
+                    'cover-url': coverArtPath, // Usar la ruta temporal como cover-url
                     path: fullPath,
                     sampleRate: decoder.getSampleRate(),
                     channels: decoder.getChannels(),
+                    coverArtPath: coverArtPath || undefined
                 });
             } catch (err) {
                 // Skip files that aren't valid audio or are corrupted
@@ -84,15 +97,25 @@ export async function scanSingleFile(filePath: string): Promise<Song | null> {
         
         const fileName = filePath.split("/").pop()?.replace(/\.[^/.]+$/, "") || "";
         
+        // Extraer carátula
+        const coverArt = await extractCoverArt(filePath);
+        let coverArtPath = "";
+        
+        if (coverArt) {
+            const songId = Buffer.from(filePath).toString("base64").replace(/[^a-zA-Z0-9]/g, "").substring(0, 20);
+            coverArtPath = await saveCoverArtToTemp(coverArt, songId);
+        }
+        
         return {
             title: metadata.title || formatTitle(fileName),
             artist: metadata.artist || "Unknown",
             album: metadata.album || "Unknown",
             duration: Math.round(decoder.getDuration()),
-            'cover-url': "",
+            'cover-url': coverArtPath,
             path: filePath,
             sampleRate: decoder.getSampleRate(),
             channels: decoder.getChannels(),
+            coverArtPath: coverArtPath || undefined
         };
     } catch (err) {
         console.error(`Failed to scan file: ${filePath}`, err);

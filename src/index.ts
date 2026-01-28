@@ -40,6 +40,7 @@ interface PlayerState extends Omit<PlayerStateData, "last_played_at">, PlayerSta
     current_duration: number;
     is_playing: boolean;
     playlist: Song[];
+    current_cover_path: string; // Ruta a la carátula actual
 }
 
 // Initialize audio player
@@ -57,11 +58,16 @@ function updateTrackState(state: PlayerState, index: number, restoreProgress: bo
         state.current_artist = song.artist;
         state.current_album = song.album;
         state.current_duration = song.duration;
+        // Actualizar la ruta de la carátula - usar el método del playlist para obtener el path
+        const coverPath = playlist.getCurrentCoverArtPath();
+        state.current_cover_path = coverPath;
+        console.log(`🖼️ Cover art path: ${coverPath}`);
     } else {
         state.current_title = "";
         state.current_artist = "";
         state.current_album = "";
         state.current_duration = 0;
+        state.current_cover_path = "";
     }
     
     // Only reset progress if not restoring from saved state
@@ -174,6 +180,11 @@ function setupPlaylistListeners(state: PlayerState): void {
         
         // Update track info (is_playing is updated by progress interval from playlist.data)
         updateTrackState(state, index);
+        
+        // Forzar actualización de la carátula cuando cambia la canción
+        const coverPath = playlist.getCurrentCoverArtPath();
+        state.current_cover_path = coverPath;
+        console.log(`🖼️ Track start - Cover path updated: ${coverPath}`);
     });
     
     playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
@@ -335,6 +346,7 @@ async function main() {
         state.current_artist = "";
         state.current_album = "";
         state.current_duration = 0;
+        state.current_cover_path = "";
         
         // Setup event listeners
         setupPlaylistListeners(state);

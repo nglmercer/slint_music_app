@@ -621,4 +621,17 @@ export class PlaylistManager {
       currentTrack
     }
   }
+
+  /**
+   * Get cover art path for current track
+   */
+  getCurrentCoverArtPath(): string {
+    if (this.currentTrackIndex >= 0 && this.currentTrackIndex < this.songs.length) {
+      const song = this.songs[this.currentTrackIndex];
+      if (song) {
+        return song.coverArtPath || song['cover-url'] || "";
+      }
+    }
+    return "";
+  }
 }

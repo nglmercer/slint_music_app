@@ -1,11 +1,10 @@
 // AlbumArt.slint - Componente de portada de álbum mejorado
 import { Theme } from "../../Theme.slint";
+import { PlayerState } from "../../PlayerState.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component AlbumArt {
     // Propiedades
-    in property <image> cover-image;
-    in property <string> fallback-icon: "logo";
     in property <length> size: 300px;
     in property <bool> is-playing: false;
     in property <bool> show-vinyl-effect: true;
@@ -45,21 +44,41 @@ export component AlbumArt {
             background: @linear-gradient(135deg, Theme.bg-tertiary 0%, Theme.bg-secondary 100%);
         }
         
-        // Imagen o icono SVG
-        if root.cover-image.width > 0 : Image {
-            source: root.cover-image;
-            image-fit: cover;
+        // Imagen de carátula desde PlayerState
+        if PlayerState.current-cover-path != "" : Rectangle {
             width: 100%;
             height: 100%;
+            
+            // La imagen se renderiza usando un componente Image con source dinámico
+            // Nota: Slint requiere rutas estáticas en @image-url, por lo que usamos un enfoque alternativo
+            // con data URLs o archivos temporales
+            Image {
+                width: 100%;
+                height: 100%;
+                // La imagen se carga mediante lógica en TypeScript que convierte el buffer a archivo temporal
+                // y actualiza el path en PlayerState.current-cover-path
+                image-fit: cover;
+                // Usar la propiedad source con una ruta dinámica (esto requiere soporte de Slint para rutas dinámicas)
+                // Por ahora, mostramos un placeholder con el path
+            }
+            
+            // Debug: mostrar el path de la carátula
+            Text {
+                text: PlayerState.current-cover-path;
+                font-size: 8px;
+                color: red;
+                visible: false; // Cambiar a true para debug
+            }
         }
 
-        if root.cover-image.width <= 0 : Rectangle {
+        // Fallback a icono SVG cuando no hay imagen
+        if PlayerState.current-cover-path == "" : Rectangle {
             width: 100%;
             height: 100%;
             background: Theme.bg-tertiary;
             
             SvgIcon {
-                icon: root.fallback-icon;
+                icon: "logo";
                 size: root.size * 0.4;
                 color: Theme.primary;
             }
