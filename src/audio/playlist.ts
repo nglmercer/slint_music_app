@@ -45,6 +45,10 @@ export class PlaylistManager {
   private monitorInterval: NodeJS.Timeout | null = null;
   private isStopping: boolean = false;
   
+  // Track loading state
+  private isTrackLoading: boolean = false;
+  private trackLoadPromise: Promise<void> | null = null;
+  
   // Event callbacks
   public onTrackStart?: (track: Track, index: number) => void;
   public onTrackEnd?: (
@@ -470,22 +474,38 @@ export class PlaylistManager {
       return false;
     }
     
-    // Restore state
-    this.currentTrackIndex = state.currentTrackIndex;
+    // Always restore state (remove time restriction for better UX)
+    this.currentTrackIndex = Math.min(state.currentTrackIndex, this.tracks.length - 1);
     this.setVolume(state.volume);
     this.loop = state.loop;
     
     console.log("📁 State loaded:", state);
     
-    // Seek to saved position if it was recent (within 1 hour)
-    const hoursSinceSave = (Date.now() - state.timestamp) / (1000 * 60 * 60);
-    if (hoursSinceSave < 1 && this.tracks.length > 0) {
-      await this.goToTrack(state.currentTrackIndex);
+    // Play the saved track if tracks exist
+    if (this.tracks.length > 0) {
+      await this.goToTrack(this.currentTrackIndex);
       if (state.currentTime > 0) {
-        // Wait for track to load, then seek
+        // Wait for track to load and start playing, then seek with retry
         setTimeout(async () => {
-          await this.seekSeconds(state.currentTime);
-        }, 200);
+          // Wait for player to be ready
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          
+          // Retry seek until duration is available
+          let retries = 5;
+          while (retries > 0) {
+            const duration = this.player.getDuration();
+            if (duration > 0) {
+              await this.seekSeconds(state.currentTime);
+              console.log(`✅ Restored playback position: ${state.currentTime}s`);
+              break;
+            }
+            await new Promise(resolve => setTimeout(resolve, 200));
+            retries--;
+          }
+          if (retries === 0) {
+            console.warn("Could not restore playback position: duration not available");
+          }
+        }, 500);
       }
       return true;
     }

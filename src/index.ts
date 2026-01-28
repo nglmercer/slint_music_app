@@ -48,7 +48,7 @@ const playlist = new PlaylistManager({ volume: 0.7 });
 /**
  * Update track info in state
  */
-function updateTrackState(state: PlayerState, index: number): void {
+function updateTrackState(state: PlayerState, index: number, restoreProgress: boolean = false): void {
     const song = playlist.songs[index];
     state.current_index = index;
     
@@ -64,8 +64,11 @@ function updateTrackState(state: PlayerState, index: number): void {
         state.current_duration = 0;
     }
     
-    state.progress = 0.0;
-    state.current_time = 0;
+    // Only reset progress if not restoring from saved state
+    if (!restoreProgress) {
+        state.progress = 0.0;
+        state.current_time = 0;
+    }
 }
 
 /**
@@ -100,7 +103,7 @@ async function loadPlayerState(state: PlayerState): Promise<PlayerStateData | nu
     state.is_shuffle = data.is_shuffle ?? false;
     state.is_repeat = data.is_repeat ?? false;
     
-    updateTrackState(state, state.current_index);
+    updateTrackState(state, state.current_index, true);
     console.log("Player state loaded", data);
     
     return data;
@@ -153,7 +156,8 @@ async function navigateTrack(state: PlayerState, direction: 'next' | 'previous')
     const newIndex = playlist.getCurrentIndex();
     updateTrackState(state, newIndex);
     
-    if (state.is_playing) {
+    // Play if it was playing before (use actual player state)
+    if (playlist.data.isPlaying) {
         await playlist.playCurrentTrack();
     }
     await savePlayerState(state);
@@ -165,6 +169,9 @@ async function navigateTrack(state: PlayerState, direction: 'next' | 'previous')
 function setupPlaylistListeners(state: PlayerState): void {
     playlist.on(TrackEvents.TRACK_START, (track, index) => {
         console.log(`🎵 Started playing track ${index + 1}`);
+        
+        // Update track info (is_playing is updated by progress interval from playlist.data)
+        updateTrackState(state, index);
     });
     
     playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
@@ -172,6 +179,10 @@ function setupPlaylistListeners(state: PlayerState): void {
         if (reason === TrackEndReason.COMPLETED) {
             state.progress = 0.0;
             state.current_time = 0;
+        }
+        // If playlist ended, update UI
+        if (reason === TrackEndReason.COMPLETED && index >= playlist.songs.length - 1) {
+            state.is_playing = false;
         }
     });
     
@@ -188,13 +199,13 @@ function setupPlaylistListeners(state: PlayerState): void {
  */
 function setupProgressInterval(state: PlayerState): ReturnType<typeof setInterval> {
     return setInterval(() => {
-        if (state.is_playing) {
-            const currentTime = playlist.getCurrentTime();
-            const duration = playlist.getDuration();
-            if (duration > 0) {
-                state.progress = currentTime / duration;
-                state.current_time = Math.round(currentTime);
-            }
+        // Use playlist.data for accurate playback state
+        const playerData = playlist.data;
+        if (playerData && playerData.duration > 0) {
+            state.is_playing = playerData.isPlaying;
+            state.progress = playerData.progress;
+            state.current_time = Math.round(playerData.currentTime);
+            state.volume = playerData.volume;
         }
     }, PLAYBACK_DEFAULTS.PROGRESS_INTERVAL_MS);
 }
