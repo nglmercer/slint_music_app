@@ -5,6 +5,7 @@ import { scanExternalFolder, type Song } from "./files/scanner";
 import { storage } from "./files/storage";
 import { PlaylistManager } from "./audio/playlist";
 import { STORAGE_KEYS, UI_PATHS, PLAYBACK_DEFAULTS, TrackEndReason, TrackEvents } from "./audio/const";
+import { loadImageFromFile, SlintImageData } from "./utils/slint-image";
 
 // Player state interface for persistence
 interface PlayerStateData {
@@ -40,14 +41,14 @@ interface PlayerState extends Omit<PlayerStateData, "last_played_at">, PlayerSta
     current_duration: number;
     is_playing: boolean;
     playlist: Song[];
-    current_cover_path: string; // Ruta a la carátula actual
+    current_cover_image: InstanceType<typeof SlintImageData> | null; // Imagen de carátula cargada
 }
 
 // Initialize audio player
 const playlist = new PlaylistManager({ volume: 0.7 });
 
 /**
- * Update track info in state
+ * Update track info in state (sync version, image loading is async)
  */
 function updateTrackState(state: PlayerState, index: number, restoreProgress: boolean = false): void {
     const song = playlist.songs[index];
@@ -58,22 +59,37 @@ function updateTrackState(state: PlayerState, index: number, restoreProgress: bo
         state.current_artist = song.artist;
         state.current_album = song.album;
         state.current_duration = song.duration;
-        // Actualizar la ruta de la carátula - usar el método del playlist para obtener el path
-        const coverPath = playlist.getCurrentCoverArtPath();
-        state.current_cover_path = coverPath;
-        console.log(`🖼️ Cover art path: ${coverPath}`);
     } else {
         state.current_title = "";
         state.current_artist = "";
         state.current_album = "";
         state.current_duration = 0;
-        state.current_cover_path = "";
     }
     
     // Only reset progress if not restoring from saved state
     if (!restoreProgress) {
         state.progress = 0.0;
         state.current_time = 0;
+    }
+}
+
+/**
+ * Load and update cover image for current track
+ */
+async function updateCoverImage(state: PlayerState): Promise<void> {
+    const coverPath = playlist.getCurrentCoverArtPath();
+    
+    if (coverPath) {
+        console.log(`🖼️ Loading cover art: ${coverPath}`);
+        const image = await loadImageFromFile(coverPath);
+        if (image) {
+            state.current_cover_image = image;
+            console.log(`✅ Cover art loaded successfully`);
+        } else {
+            console.warn(`⚠️ Failed to load cover art from: ${coverPath}`);
+        }
+    } else {
+        console.log(`🖼️ No cover art available for track`);
     }
 }
 
@@ -139,6 +155,9 @@ async function playTrack(state: PlayerState, index: number, restoreProgress: boo
     if (index < 0 || index >= playlist.songs.length) return;
 
     updateTrackState(state, index, restoreProgress);
+    
+    // Cargar la carátula asíncronamente
+    await updateCoverImage(state);
 
     // Always prepare and play the track, regardless of is_playing state
     const song = playlist.songs[index];
@@ -181,10 +200,8 @@ function setupPlaylistListeners(state: PlayerState): void {
         // Update track info (is_playing is updated by progress interval from playlist.data)
         updateTrackState(state, index);
         
-        // Forzar actualización de la carátula cuando cambia la canción
-        const coverPath = playlist.getCurrentCoverArtPath();
-        state.current_cover_path = coverPath;
-        console.log(`🖼️ Track start - Cover path updated: ${coverPath}`);
+        // Cargar la carátula asíncronamente cuando cambia la canción
+        updateCoverImage(state).catch(err => console.error("Error loading cover:", err));
     });
     
     playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
@@ -346,7 +363,7 @@ async function main() {
         state.current_artist = "";
         state.current_album = "";
         state.current_duration = 0;
-        state.current_cover_path = "";
+        // current_cover_image se inicializa a null/undefined por defecto
         
         // Setup event listeners
         setupPlaylistListeners(state);

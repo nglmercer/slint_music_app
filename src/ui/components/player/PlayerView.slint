@@ -71,29 +71,29 @@ export component PlayerView {
         }
 
         // Controles Inferiores (Volumen y extras)
-        if !root.compact-mode : HorizontalLayout {
+        HorizontalLayout {
             max-width: 450px;
-            alignment: space-between;
+            alignment: root.compact-mode ? center : space-between;
             
-            // Botón de favorito con icono SVG
-            IconButton { 
+            // Botón de favorito con icono SVG (solo en modo expandido)
+            if !root.compact-mode : IconButton { 
                 icon: "heart"; 
                 size: 40px;
                 icon-size: 20px;
                 tooltip: "Add to Favorites";
             }
             
-            // Control de volumen
+            // Control de volumen - siempre visible
             VolumeControl {
                 volume: PlayerState.volume;
                 is-muted: PlayerState.is-muted;
-                slider-width: 150px;
+                slider-width: root.compact-mode ? 120px : 150px;
                 volume-changed(v) => { PlayerState.set-volume(v); }
                 toggle-mute => { PlayerState.toggle-mute(); }
             }
             
-            // Botón de menú con icono SVG
-            IconButton { 
+            // Botón de menú con icono SVG (solo en modo expandido)
+            if !root.compact-mode : IconButton { 
                 icon: "library"; 
                 size: 40px;
                 icon-size: 20px;

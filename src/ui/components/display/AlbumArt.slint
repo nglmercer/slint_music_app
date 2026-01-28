@@ -44,35 +44,22 @@ export component AlbumArt {
             background: @linear-gradient(135deg, Theme.bg-tertiary 0%, Theme.bg-secondary 100%);
         }
         
-        // Imagen de carátula desde PlayerState
-        if PlayerState.current-cover-path != "" : Rectangle {
+        // Imagen de carátula desde PlayerState (cargada desde buffer RGBA)
+        // Verificamos si la imagen tiene dimensiones válidas
+        if PlayerState.current-cover-image.width > 0 && PlayerState.current-cover-image.height > 0 : Rectangle {
             width: 100%;
             height: 100%;
             
-            // La imagen se renderiza usando un componente Image con source dinámico
-            // Nota: Slint requiere rutas estáticas en @image-url, por lo que usamos un enfoque alternativo
-            // con data URLs o archivos temporales
             Image {
                 width: 100%;
                 height: 100%;
-                // La imagen se carga mediante lógica en TypeScript que convierte el buffer a archivo temporal
-                // y actualiza el path en PlayerState.current-cover-path
+                source: PlayerState.current-cover-image;
                 image-fit: cover;
-                // Usar la propiedad source con una ruta dinámica (esto requiere soporte de Slint para rutas dinámicas)
-                // Por ahora, mostramos un placeholder con el path
-            }
-            
-            // Debug: mostrar el path de la carátula
-            Text {
-                text: PlayerState.current-cover-path;
-                font-size: 8px;
-                color: red;
-                visible: false; // Cambiar a true para debug
             }
         }
 
-        // Fallback a icono SVG cuando no hay imagen
-        if PlayerState.current-cover-path == "" : Rectangle {
+        // Fallback a icono SVG cuando no hay imagen cargada
+        if PlayerState.current-cover-image.width <= 0 || PlayerState.current-cover-image.height <= 0 : Rectangle {
             width: 100%;
             height: 100%;
             background: Theme.bg-tertiary;

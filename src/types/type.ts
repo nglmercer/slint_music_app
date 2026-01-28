@@ -42,7 +42,7 @@ export interface Song {
 export interface PlayerStateGlobal {
     current_album: string;   // [cite: 1]
     current_artist: string;  // [cite: 1]
-    current_cover_path: string; // Ruta a la carátula actual
+    current_cover_image: any; // SlintImageData para carátula
     current_duration: number;   // [cite: 1]
     current_index: number;   // [cite: 1]
     current_time: number;   // [cite: 1]
