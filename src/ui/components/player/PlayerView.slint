@@ -1,4 +1,4 @@
-// PlayerView.slint
+// PlayerView.slint - Vista principal del reproductor mejorada
 import { Theme } from "../../Theme.slint";
 import { PlayerState } from "../../PlayerState.slint";
 import { AlbumArt } from "../display/AlbumArt.slint";
@@ -8,15 +8,17 @@ import { TimeDisplay } from "../display/TimeDisplay.slint";
 import { PlaybackControls } from "./PlaybackControls.slint";
 import { VolumeControl } from "../controls/VolumeControl.slint";
 import { IconButton } from "../controls/IconButton.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component PlayerView {
     in property <bool> compact-mode: false;
+    in property <image> current-cover-image; // Nueva propiedad para la carátula
 
     // Contenedor Principal
     VerticalLayout {
         padding: Theme.spacing-xl;
         spacing: Theme.spacing-lg;
-        alignment: center; // Este comando centra todo verticalmente de forma limpia
+        alignment: center;
 
         // Grupo de Arte y Texto
         VerticalLayout {
@@ -26,6 +28,7 @@ export component PlayerView {
             AlbumArt {
                 size: root.compact-mode ? 200px : 300px;
                 is-playing: PlayerState.is-playing;
+                cover-image: root.current-cover-image; // Pasar la imagen de carátula
                 clicked => { PlayerState.toggle-play(); }
             }
 
@@ -37,14 +40,13 @@ export component PlayerView {
             }
         }
 
-        // Sección de Progreso (Centrada y con ancho controlado)
+        // Sección de Progreso
         VerticalLayout {
             max-width: 450px;
             spacing: Theme.spacing-xs;
             
             ProgressBar {
                 progress: PlayerState.progress;
-                // El callback debe actualizar el estado para que no "salte"
                 seek(val) => {
                     PlayerState.progress = val;
                     PlayerState.seek(val);
@@ -75,8 +77,15 @@ export component PlayerView {
             max-width: 450px;
             alignment: space-between;
             
-            IconButton { icon: "♡"; size: 40px;  }
+            // Botón de favorito con icono SVG
+            IconButton { 
+                icon: "heart"; 
+                size: 40px;
+                icon-size: 20px;
+                tooltip: "Add to Favorites";
+            }
             
+            // Control de volumen
             VolumeControl {
                 volume: PlayerState.volume;
                 is-muted: PlayerState.is-muted;
@@ -85,7 +94,16 @@ export component PlayerView {
                 toggle-mute => { PlayerState.toggle-mute(); }
             }
             
-            IconButton { icon: "☰"; size: 40px; }
+            // Botón de menú con icono SVG
+            IconButton { 
+                icon: "library"; 
+                size: 40px;
+                icon-size: 20px;
+                tooltip: "Show Playlist";
+                clicked => {
+                    PlayerState.change-view("playlists");
+                }
+            }
         }
     }
 }

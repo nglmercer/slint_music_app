@@ -1,12 +1,14 @@
-// MiniPlayer.slint - Reproductor en modo minimizado (barra inferior)
+// MiniPlayer.slint - Reproductor en modo minimizado mejorado con SVG
 import { Theme } from "../../Theme.slint";
 import { PlayerState } from "../../PlayerState.slint";
 import { IconButton } from "../controls/IconButton.slint";
 import { ProgressBar } from "../controls/ProgressBar.slint";
 import { VolumeControl } from "../controls/VolumeControl.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component MiniPlayer {
     in property <bool> show: true;
+    in property <image> current-cover-image; // Nueva propiedad para carátula
     
     callback expand-clicked();
     
@@ -47,18 +49,27 @@ export component MiniPlayer {
                     spacing: Theme.spacing-md;
                     min-width: 250px;
                     
-                    // Miniatura
+                    // Miniatura con soporte para imagen real
                     Rectangle {
                         width: 56px;
                         height: 56px;
                         background: Theme.bg-tertiary;
                         border-radius: Theme.radius-sm;
+                        clip: true;
                         
-                        Text {
-                            text: "🎵";
-                            font-size: 28px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        // Mostrar imagen si existe
+                        if root.current-cover-image.width > 0 : Image {
+                            source: root.current-cover-image;
+                            image-fit: cover;
+                            width: 100%;
+                            height: 100%;
+                        }
+                        
+                        // Fallback a icono SVG
+                        if root.current-cover-image.width <= 0 : SvgIcon {
+                            icon: "logo";
+                            size: 28px;
+                            color: Theme.primary;
                         }
                         
                         // Click para expandir
@@ -70,7 +81,6 @@ export component MiniPlayer {
                     // Info de canción
                     VerticalLayout {
                         spacing: 4px;
-                        //vertical-alignment: center;
                         
                         Text {
                             text: PlayerState.current-title;
@@ -88,56 +98,62 @@ export component MiniPlayer {
                         }
                     }
                     
-                    // Botón de favorito
+                    // Botón de favorito con icono SVG
                     IconButton {
-                        icon: "♡";
+                        icon: "heart";
                         size: 32px;
                         icon-size: 16px;
+                        tooltip: "Add to Favorites";
                     }
                 }
                 
-                // Sección central: Controles
+                // Sección central: Controles con iconos SVG
                 HorizontalLayout {
                     spacing: Theme.spacing-md;
                     alignment: center;
                     
                     IconButton {
-                        icon: "🔀";
+                        icon: "shuffle";
                         size: 32px;
                         icon-size: 14px;
                         is-active: PlayerState.is-shuffle;
                         custom-color: PlayerState.is-shuffle ? Theme.primary : Theme.text-secondary;
+                        tooltip: PlayerState.is-shuffle ? "Shuffle On" : "Shuffle Off";
                         clicked => { PlayerState.toggle-shuffle(); }
                     }
                     
                     IconButton {
-                        icon: "⏮";
+                        icon: "previous";
                         size: 36px;
                         icon-size: 18px;
+                        tooltip: "Previous";
                         clicked => { PlayerState.previous-track(); }
                     }
                     
                     IconButton {
-                        icon: PlayerState.is-playing ? "⏸" : "▶";
+                        icon: PlayerState.is-playing ? "pause" : "play";
                         size: 44px;
                         icon-size: 22px;
                         is-primary: true;
+                        tooltip: PlayerState.is-playing ? "Pause" : "Play";
                         clicked => { PlayerState.toggle-play(); }
                     }
                     
                     IconButton {
-                        icon: "⏭";
+                        icon: "next";
                         size: 36px;
                         icon-size: 18px;
+                        tooltip: "Next";
                         clicked => { PlayerState.next-track(); }
                     }
                     
                     IconButton {
-                        icon: "🔁";
+                        icon: "repeat";
                         size: 32px;
                         icon-size: 14px;
                         is-active: PlayerState.is-repeat || PlayerState.is-repeat-all;
                         custom-color: PlayerState.is-repeat || PlayerState.is-repeat-all ? Theme.primary : Theme.text-secondary;
+                        tooltip: PlayerState.is-repeat ? "Repeat One" : PlayerState.is-repeat-all ? "Repeat All" : "Repeat Off";
                         clicked => { PlayerState.toggle-repeat(); }
                     }
                 }
@@ -149,10 +165,13 @@ export component MiniPlayer {
                     alignment: end;
                     
                     IconButton {
-                        icon: "☰";
+                        icon: "library";
                         size: 32px;
                         icon-size: 16px;
                         tooltip: "Queue";
+                        clicked => {
+                            PlayerState.change-view("playlists");
+                        }
                     }
                     
                     VolumeControl {
@@ -171,7 +190,7 @@ export component MiniPlayer {
                     }
                     
                     IconButton {
-                        icon: "⛶";
+                        icon: "settings";
                         size: 32px;
                         icon-size: 16px;
                         tooltip: "Expand";

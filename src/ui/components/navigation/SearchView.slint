@@ -1,8 +1,10 @@
-// SearchView.slint - Vista de búsqueda
+// SearchView.slint - Vista de búsqueda mejorada con SVG
 import { Theme } from "../../Theme.slint";
 import { Song } from "../../PlayerState.slint";
 import { SongItem } from "../display/SongItem.slint";
 import { ListView } from "std-widgets.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
+
 export component SearchView {
     in property <string> search-query: "";
     in property <[Song]> search-results: [];
@@ -15,7 +17,7 @@ export component SearchView {
         padding: Theme.spacing-xl;
         spacing: Theme.spacing-lg;
         
-        // Search Bar
+        // Search Bar mejorada con icono SVG
         Rectangle {
             height: 56px;
             background: Theme.bg-secondary;
@@ -31,9 +33,10 @@ export component SearchView {
                 spacing: Theme.spacing-md;
                 alignment: center;
                 
-                Text {
-                    text: "🔍";
-                    font-size: 20px;
+                // Icono de búsqueda SVG
+                SvgIcon {
+                    icon: "search";
+                    size: 20px;
                     color: Theme.text-muted;
                 }
                 
@@ -79,9 +82,10 @@ export component SearchView {
             alignment: center;
             spacing: Theme.spacing-md;
             
-            Text {
-                text: "🔍";
-                font-size: 48px;
+            SvgIcon {
+                icon: "search";
+                size: 48px;
+                color: Theme.primary;
             }
             
             Text {
@@ -96,9 +100,10 @@ export component SearchView {
             spacing: Theme.spacing-md;
             padding-top: 100px;
             
-            Text {
-                text: "🎵";
-                font-size: 64px;
+            SvgIcon {
+                icon: "logo";
+                size: 64px;
+                color: Theme.primary;
             }
             
             Text {
@@ -120,9 +125,10 @@ export component SearchView {
             spacing: Theme.spacing-md;
             padding-top: 100px;
             
-            Text {
-                text: "😕";
-                font-size: 64px;
+            SvgIcon {
+                icon: "search";
+                size: 64px;
+                color: Theme.text-muted;
             }
             
             Text {

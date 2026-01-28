@@ -1,9 +1,10 @@
-// Playlist.slint - Componente de lista de reproducción (FIXED)
+// Playlist.slint - Componente de lista de reproducción mejorado con SVG
 import { Theme } from "../../Theme.slint";
 import { PlayerState, Song } from "../../PlayerState.slint";
 import { SongItem } from "../display/SongItem.slint";
 import { IconButton } from "../controls/IconButton.slint";
 import { ScrollView } from "std-widgets.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component Playlist {
     // Propiedades
@@ -25,7 +26,7 @@ export component Playlist {
         width: 100%;
         height: 100%;
         
-        // Header
+        // Header mejorado con iconos SVG
         if root.show-header : VerticalLayout {
             spacing: 0px;
             
@@ -42,6 +43,13 @@ export component Playlist {
                 HorizontalLayout {
                     spacing: Theme.spacing-sm;
                     alignment: start;
+                    
+                    // Icono de librería SVG
+                    SvgIcon {
+                        icon: "library";
+                        size: 24px;
+                        color: Theme.primary;
+                    }
                     
                     Text {
                         text: root.title;
@@ -67,25 +75,37 @@ export component Playlist {
                     }
                 }
                 
-                // Botones de acción
+                // Botones de acción con iconos SVG
                 HorizontalLayout {
                     spacing: Theme.spacing-sm;
                     alignment: end;
                     
                     IconButton {
-                        icon: "➕";
+                        icon: "search";
+                        size: 32px;
+                        icon-size: 16px;
+                        tooltip: "Search Songs";
+                        clicked => { 
+                            PlayerState.change-view("search");
+                        }
+                    }
+                    
+                    IconButton {
+                        icon: "settings";
+                        size: 32px;
+                        icon-size: 16px;
+                        tooltip: "Settings";
+                        clicked => { 
+                            PlayerState.change-view("settings");
+                        }
+                    }
+                    
+                    IconButton {
+                        icon: "heart";
                         size: 32px;
                         icon-size: 16px;
                         tooltip: "Add Song";
                         clicked => { root.add-song(); }
-                    }
-                    
-                    IconButton {
-                        icon: "🗑";
-                        size: 32px;
-                        icon-size: 16px;
-                        tooltip: "Clear Playlist";
-                        clicked => { root.clear-playlist(); }
                     }
                 }
             }
@@ -97,9 +117,9 @@ export component Playlist {
             }
         }
         
-        // Lista de canciones con scroll - ESTO ES CLAVE
+        // Lista de canciones con scroll
         if root.songs.length > 0 : ScrollView {
-            vertical-stretch: 1; // Toma toda la altura disponible
+            vertical-stretch: 1;
             
             VerticalLayout {
                 spacing: 2px;
@@ -127,16 +147,25 @@ export component Playlist {
             }
         }
         
-        // Empty state - cuando no hay canciones
+        // Empty state mejorado con icono SVG
         if root.songs.length == 0 : VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
             spacing: Theme.spacing-md;
             padding: Theme.spacing-xl;
             
-            Text {
-                text: "🎵";
-                font-size: 64px;
+            // Icono SVG de música
+            Rectangle {
+                width: 80px;
+                height: 80px;
+                background: Theme.bg-tertiary;
+                border-radius: 40px;
+                
+                SvgIcon {
+                    icon: "logo";
+                    size: 40px;
+                    color: Theme.primary;
+                }
             }
             
             Text {
@@ -157,13 +186,24 @@ export component Playlist {
                     height: parent.height;
                     clicked => { root.add-song(); }
                     
-                    Text {
-                        text: "Add Songs";
-                        font-size: Theme.font-md;
-                        font-weight: 600;
-                        color: white;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: Theme.spacing-sm;
+                        
+                        SvgIcon {
+                            icon: "heart";
+                            size: 16px;
+                            color: white;
+                        }
+                        
+                        Text {
+                            text: "Add Songs";
+                            font-size: Theme.font-md;
+                            font-weight: 600;
+                            color: white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
                     }
                 }
             }

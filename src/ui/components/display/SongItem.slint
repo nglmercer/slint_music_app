@@ -1,5 +1,6 @@
-// SongItem.slint - Componente individual de canción en lista (FIXED)
+// SongItem.slint - Componente individual de canción en lista mejorado con SVG
 import { Theme } from "../../Theme.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component SongItem {
     // Propiedades
@@ -48,15 +49,14 @@ export component SongItem {
             spacing: Theme.spacing-md;
             alignment: center;
             
-            // Índice o indicador de reproducción
+            // Índice o indicador de reproducción con icono SVG
             Rectangle {
                 width: 40px;
                 
-                if root.is-playing : Text {
-                    text: "🔊";
-                    font-size: 16px;
-                    color: Theme.primary;
-                    horizontal-alignment: center;
+                if root.is-playing : SvgIcon {
+                    icon: "volume";
+                    size: 16px;
+                    color: root.is-selected ? white : Theme.primary;
                 }
                 
                 if !root.is-playing && root.show-index && !root.is-hovered : Text {
@@ -66,7 +66,7 @@ export component SongItem {
                     horizontal-alignment: center;
                 }
                 
-                // Botón play al hover
+                // Botón play al hover con icono SVG
                 if !root.is-playing && root.is-hovered : TouchArea {
                     clicked => { root.play-clicked(); }
                     
@@ -76,18 +76,16 @@ export component SongItem {
                         background: Theme.primary;
                         border-radius: 16px;
                         
-                        Text {
-                            text: "▶";
-                            font-size: 14px;
+                        SvgIcon {
+                            icon: "play";
+                            size: 14px;
                             color: white;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
                         }
                     }
                 }
             }
             
-            // Album art (opcional)
+            // Album art (opcional) - ahora con soporte para imagen real
             if root.show-album-art : Rectangle {
                 width: 48px;
                 height: 48px;
@@ -95,11 +93,19 @@ export component SongItem {
                 background: Theme.bg-tertiary;
                 clip: true;
                 
-                Text {
-                    text: "🎵";
-                    font-size: 20px;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                // Mostrar imagen si existe
+                if root.album-art.width > 0 : Image {
+                    source: root.album-art;
+                    image-fit: cover;
+                    width: 100%;
+                    height: 100%;
+                }
+                
+                // Fallback a icono SVG si no hay imagen
+                if root.album-art.width <= 0 : SvgIcon {
+                    icon: "logo";
+                    size: 24px;
+                    color: Theme.text-muted;
                 }
             }
             
@@ -135,7 +141,7 @@ export component SongItem {
                 horizontal-alignment: right;
             }
             
-            // Botón de opciones
+            // Botón de opciones con icono SVG
             if root.is-hovered : TouchArea {
                 width: 32px;
                 height: 32px;
@@ -145,12 +151,11 @@ export component SongItem {
                     background: options-touch.has-hover ? Theme.bg-tertiary : transparent;
                     border-radius: 16px;
                     
-                    Text {
-                        text: "⋮";
-                        font-size: 18px;
+                    // Icono de tres puntos usando SVG
+                    SvgIcon {
+                        icon: "settings";
+                        size: 16px;
                         color: Theme.text-secondary;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
                     }
                 }
                 
