@@ -1,7 +1,6 @@
 // main.slint - Aplicación principal completa y modular (FIXED)
 import { Theme } from "./Theme.slint";
 import { PlayerState } from "./PlayerState.slint";
-import { Sidebar } from "./components/navigation/Sidebar.slint";
 import { PlayerView } from "./components/player/PlayerView.slint";
 import { Playlist } from "./components/navigation/Playlist.slint";
 import { SearchView } from "./components/navigation/SearchView.slint";
@@ -19,33 +18,12 @@ export component MainWindow inherits Window {
     property <bool> show-mini-player: false;
     property <bool> show-playlist: true;
     property <bool> is-mobile: root.width < 700px;
-    if !root.is-mobile : Sidebar {
-        current-view: PlayerState.current-view;
-        view-changed(view) => {
-            PlayerState.change-view(view);
-        }
-    }
     if !root.is-mobile : Rectangle {
         width: 1px;
         background: Theme.border;
     }
     HorizontalLayout {
         spacing: 0px;
-        
-        // Sidebar
-        Sidebar {
-            current-view: PlayerState.current-view;
-            view-changed(view) => {
-                PlayerState.change-view(view);
-            }
-        }
-        
-        // Divider vertical
-        Rectangle {
-            width: 1px;
-            background: Theme.border;
-        }
-        
         // Contenido principal - FLEX para que tome el espacio restante
         VerticalLayout {
             horizontal-stretch: 1;

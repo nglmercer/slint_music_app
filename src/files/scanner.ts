@@ -1,5 +1,5 @@
 import { Glob } from "bun";
-import { parseFile,type IAudioMetadata } from "music-metadata";
+import { AudioDecoder, getAudioMetadata, isFormatSupported } from "miniaudio_node";
 import { join, isAbsolute, resolve } from "node:path";
 
 export interface Song {
@@ -9,6 +9,8 @@ export interface Song {
     duration: number;
     'cover-url': string;
     path: string; // file path to audio
+    sampleRate: number;
+    channels: number;
 }
 
 export async function scanExternalFolder(externalPath: string): Promise<Song[]> {
@@ -19,7 +21,7 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
         : resolve("/", externalPath);
 
     // 2. Instantiate Glob with the audio extensions
-    const glob = new Glob("**/*.{mp3,flac,m4a,wav,ogg}");
+    const glob = new Glob("**/*.{mp3,flac,m4a,wav,ogg,opus,aac}");
     const songs: Song[] = [];
 
     try {
@@ -35,19 +37,34 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
             const fullPath = join(absolutePath, file);
             
             try {
-                const metadata = await parseFile(fullPath);
+                // Use the library's AudioDecoder to get accurate audio properties
+                const decoder = new AudioDecoder(fullPath);
                 
+                // Get duration from the decoder
+                const duration = decoder.getDuration();
+                
+                // Get audio metadata from library (placeholder, but provides structure)
+                const metadata = getAudioMetadata(fullPath);
+                
+                // Extract filename-based metadata as fallback
+                const fileName = file.replace(/\.[^/.]+$/, "");
+                const title = metadata.title || formatTitle(fileName);
+                const artist = metadata.artist || extractArtist(fileName);
+                const album = metadata.album || extractAlbum(fileName);
+
                 songs.push({
-                    title: metadata.common.title || file,
-                    artist: metadata.common.artist || "Unknown",
-                    album: metadata.common.album || "Unknown",
-                    duration: Math.round(metadata.format.duration || 0),
-                    'cover-url': extractCover(metadata),
+                    title,
+                    artist,
+                    album,
+                    duration: Math.round(duration),
+                    'cover-url': "", // Library doesn't support cover art extraction
                     path: fullPath,
+                    sampleRate: decoder.getSampleRate(),
+                    channels: decoder.getChannels(),
                 });
             } catch (err) {
                 // Skip files that aren't valid audio or are corrupted
-                console.error(`Skipping (invalid metadata): ${fullPath}`);
+                console.error(`Skipping (invalid audio): ${fullPath}`, err);
             }
         }
     } catch (err) {
@@ -57,8 +74,82 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
     return songs;
 }
 
-function extractCover(metadata: IAudioMetadata): string {
-    const pic = metadata.common.picture?.[0];
-    if (!pic) return "";
-    return `data:${pic.format};base64,${pic.data.toString()}`;
+/**
+ * Scan a single audio file and return its metadata using library methods
+ */
+export async function scanSingleFile(filePath: string): Promise<Song | null> {
+    try {
+        const decoder = new AudioDecoder(filePath);
+        const metadata = getAudioMetadata(filePath);
+        
+        const fileName = filePath.split("/").pop()?.replace(/\.[^/.]+$/, "") || "";
+        
+        return {
+            title: metadata.title || formatTitle(fileName),
+            artist: metadata.artist || "Unknown",
+            album: metadata.album || "Unknown",
+            duration: Math.round(decoder.getDuration()),
+            'cover-url': "",
+            path: filePath,
+            sampleRate: decoder.getSampleRate(),
+            channels: decoder.getChannels(),
+        };
+    } catch (err) {
+        console.error(`Failed to scan file: ${filePath}`, err);
+        return null;
+    }
+}
+
+/**
+ * Format file name into a title (remove underscores, hyphens, etc.)
+ */
+function formatTitle(fileName: string): string {
+    return fileName
+        .replace(/[-_]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(" ")
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(" ");
+}
+
+/**
+ * Try to extract artist from filename (common patterns)
+ */
+function extractArtist(fileName: string): string {
+    // Pattern: "Artist - Title" or "Artist_Title"
+    const patterns = [
+        /^([^-\_]+)[\-\_](.+)$/,
+    ];
+    
+    for (const pattern of patterns) {
+        const match = fileName.match(pattern);
+        if (match && match[1]!.trim().length > 0) {
+            return match[1]!.trim();
+        }
+    }
+    
+    return "Unknown";
+}
+
+/**
+ * Try to extract album from filename (less common pattern)
+ */
+function extractAlbum(fileName: string): string {
+    // If we have "Artist - Album - Title" pattern
+    const match = fileName.match(/^([^-\_]+)[\-\_]([^-\_]+)[\-\_](.+)$/);
+    if (match && match[2]!.trim().length > 0) {
+        return match[2]!.trim();
+    }
+    
+    return "Unknown";
+}
+
+/**
+ * Validate if a file is a supported audio format using the library
+ */
+export function isAudioFileSupported(filePath: string): boolean {
+    const extension = filePath.split(".").pop()?.toLowerCase();
+    if (!extension) return false;
+    return isFormatSupported(extension);
 }

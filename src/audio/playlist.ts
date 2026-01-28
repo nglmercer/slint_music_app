@@ -2,12 +2,14 @@ import {
   AudioPlayer,
   createAudioPlayer,
   isFormatSupported,
-  getAudioMetadata,
 } from "miniaudio_node";
 import type { AudioPlayerConfig } from "miniaudio_node";
 import Logger from "../utils/logger";
 import { TrackEndReason, TrackEvents, PLAYBACK_DEFAULTS } from "./const";
+import type { Song } from "../files/scanner";
+
 export type Track = string | Buffer;
+
 /**
  * Playlist manager class for handling multiple audio files and buffers
  * with race condition prevention and proper state management.
@@ -15,6 +17,7 @@ export type Track = string | Buffer;
 export class PlaylistManager {
   private player: AudioPlayer;
   private tracks: Track[] = [];
+  private songs: Song[] = []; // Store song metadata
   private currentTrackIndex: number = 0;
   private loop: boolean = false;
 
@@ -23,13 +26,13 @@ export class PlaylistManager {
   private isStopping: boolean = false;
   
   // Event callbacks
-  private onTrackStart?: (track: Track, index: number) => void;
-  private onTrackEnd?: (
+  public onTrackStart?: (track: Track, index: number) => void;
+  public onTrackEnd?: (
     track: Track,
     index: number,
     reason: TrackEndReason,
   ) => void;
-  private onPlaylistEnd?: () => void;
+  public onPlaylistEnd?: () => void;
 
   constructor(options?: AudioPlayerConfig | undefined) {
     this.player = createAudioPlayer(options);
@@ -46,7 +49,7 @@ export class PlaylistManager {
     }
   }
   /**
-   * Load multiple tracks into playlist
+   * Load multiple tracks into playlist with metadata scanning
    */
   async loadTracks(tracks: Track[]): Promise<void> {
       const validTracks: Track[] = [];
@@ -85,9 +88,38 @@ export class PlaylistManager {
   }
 
   /**
+   * Load songs with metadata using the library's AudioDecoder
+   */
+  async loadSongs(songs: Song[]): Promise<void> {
+    this.songs = songs;
+    this.tracks = songs.map(song => song.path);
+    console.log(`✅ Loaded ${songs.length} songs from metadata scan`);
+  }
+
+  /**
+   * Get metadata for current track using library methods
+   */
+  getCurrentTrackMetadata() {
+    if (this.currentTrackIndex >= 0 && this.currentTrackIndex < this.songs.length) {
+      return this.songs[this.currentTrackIndex];
+    }
+    return null;
+  }
+
+  /**
+   * Get metadata for a specific track index
+   */
+  getTrackMetadata(index: number) {
+    if (index >= 0 && index < this.songs.length) {
+      return this.songs[index];
+    }
+    return null;
+  }
+
+  /**
    * Play current track with lock mechanism to prevent race conditions
    */
-async playCurrentTrack(): Promise<void> {
+ async playCurrentTrack(): Promise<void> {
     if (this.tracks.length === 0) return;
 
     const track = this.tracks[this.currentTrackIndex];
@@ -264,6 +296,7 @@ async playCurrentTrack(): Promise<void> {
     }
 
     const removed = this.tracks.splice(index, 1)[0];
+    this.songs.splice(index, 1);
 
     if (index < this.currentTrackIndex) {
       this.currentTrackIndex--;
@@ -304,9 +337,7 @@ async playCurrentTrack(): Promise<void> {
   }
 
   /**
-   * Seek to a specific position in the current track
-   * Note: miniaudio_node doesn't support native seeking, so we implement a workaround
-   * by reloading and playing from the desired position
+   * Seek to a specific position in the current track (percentage 0.0-1.0)
    */
   async seek(position: number): Promise<void> {
     if (this.tracks.length === 0) {
@@ -314,24 +345,54 @@ async playCurrentTrack(): Promise<void> {
       return;
     }
 
-    let duration = this.player.getDuration();
-
-    const values = {
-      duration,
-      position,
+    const duration = this.player.getDuration();
+    if (duration <= 0) {
+      this.warn("Duration is 0, cannot seek");
+      return;
     }
-    const seekPosition = duration * position;
-    if (duration <= 0  || seekPosition < 0 || seekPosition > duration) {
-      this.warn("invalid seek value",{values});
+
+    // position is a percentage (0.0 to 1.0)
+    const seekPosition = position;
+    if (seekPosition < 0 || seekPosition > 1) {
+      this.warn("Seek percentage must be between 0.0 and 1.0", { position });
+      return;
+    }
+
+    const seekTime = duration * seekPosition;
+    try {
+      this.player.seekTo(Math.round(seekTime));
+      console.log(`✅ Seeked to ${seekTime.toFixed(2)}s / ${duration.toFixed(2)}s (${(seekPosition * 100).toFixed(1)}%)`);
+    } catch (error) {
+      console.error({error});
+    }
+  }
+
+  /**
+   * Seek to a specific time in seconds
+   */
+  async seekSeconds(seconds: number): Promise<void> {
+    if (this.tracks.length === 0) {
+      this.warn("No tracks to seek in");
+      return;
+    }
+
+    const duration = this.player.getDuration();
+    if (duration <= 0) {
+      this.warn("Duration is 0, cannot seek");
+      return;
+    }
+
+    if (seconds < 0 || seconds > duration) {
+      this.warn("Seek seconds must be between 0 and duration", { seconds, duration });
       return;
     }
 
     try {
-        this.player.seekTo(Math.round(seekPosition));
+      this.player.seekTo(Math.round(seconds));
+      console.log(`✅ Seeked to ${seconds.toFixed(2)}s / ${duration.toFixed(2)}s`);
     } catch (error) {
       console.error({error});
     }
-    
   }
 
   /**
@@ -346,6 +407,70 @@ async playCurrentTrack(): Promise<void> {
    */
   getDuration(): number {
     return this.player.getDuration();
+  }
+
+  /**
+   * Get playback progress (0.0 to 1.0)
+   */
+  getProgress(): number {
+    const duration = this.getDuration();
+    if (duration <= 0) return 0;
+    return this.getCurrentTime() / duration;
+  }
+
+  /**
+   * Save playback state to storage
+   */
+  async saveState(storage: { set: (key: string, value: any) => Promise<void> }, key: string): Promise<void> {
+    const state = {
+      currentTrackIndex: this.currentTrackIndex,
+      currentTime: this.getCurrentTime(),
+      volume: this.getVolume(),
+      loop: this.loop,
+      timestamp: Date.now(),
+    };
+    await storage.set(key, state);
+    console.log("📁 State saved:", state);
+  }
+
+  /**
+   * Load playback state from storage
+   */
+  async loadState(storage: { get: <T>(key: string) => Promise<T | null> }, key: string): Promise<boolean> {
+    const state = await storage.get<{
+      currentTrackIndex: number;
+      currentTime: number;
+      volume: number;
+      loop: boolean;
+      timestamp: number;
+    }>(key);
+    
+    if (!state) {
+      console.log("No saved state found");
+      return false;
+    }
+    
+    // Restore state
+    this.currentTrackIndex = state.currentTrackIndex;
+    this.setVolume(state.volume);
+    this.loop = state.loop;
+    
+    console.log("📁 State loaded:", state);
+    
+    // Seek to saved position if it was recent (within 1 hour)
+    const hoursSinceSave = (Date.now() - state.timestamp) / (1000 * 60 * 60);
+    if (hoursSinceSave < 1 && this.tracks.length > 0) {
+      await this.goToTrack(state.currentTrackIndex);
+      if (state.currentTime > 0) {
+        // Wait for track to load, then seek
+        setTimeout(async () => {
+          await this.seekSeconds(state.currentTime);
+        }, 200);
+      }
+      return true;
+    }
+    
+    return false;
   }
 
   /**
@@ -439,6 +564,7 @@ async playCurrentTrack(): Promise<void> {
     await this.stop();
     this.clearMonitorInterval();
     this.tracks = [];
+    this.songs = [];
     this.onTrackStart = undefined;
     this.onTrackEnd = undefined;
     this.onPlaylistEnd = undefined;
