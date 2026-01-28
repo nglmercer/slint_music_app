@@ -1,31 +1,28 @@
-// IconButton.slint - Componente de botón con icono SVG personalizable
+// IconButton.slint - Con tooltip mejorado
 import { Theme } from "../../Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
+import { Tooltip } from "../common/Tooltip.slint";
 
 export component IconButton {
-    // Propiedades públicas
     in property <string> icon: "play";
     in property <bool> is-primary: false;
     in property <bool> is-active: false;
     in property <bool> is-disabled: false;
     in property <length> size: 48px;
     in property <length> icon-size: 20px;
-    in property <color> custom-color; // Color personalizado
+    in property <color> custom-color;
     in property <string> tooltip: "";
+    in property <string> tooltip-position: "top"; // Nueva propiedad
     
-    // Callback
     callback clicked();
     
-    // Estados internos
     property <bool> is-hovered: touch.has-hover;
     property <bool> is-pressed: touch.pressed;
     
-    // Lógica de color para el icono
-    // Si hay custom-color lo usa, si no, usa blanco para primary o el texto estándar para el resto
-    property <color> icon-tint: root.is-disabled ? Theme.text-disabled : 
-                               root.custom-color != transparent ? root.custom-color :
-                               root.is-primary ? Colors.white : Theme.text-primary;
-
+    property <color> icon-tint: root.is-disabled ? Theme.text-disabled :
+                                root.custom-color != transparent ? root.custom-color :
+                                root.is-primary ? Colors.white : Theme.text-primary;
+    
     min-width: root.size;
     min-height: root.size;
     
@@ -34,12 +31,11 @@ export component IconButton {
         height: root.size;
         border-radius: root.size / 2;
         
-        // Prioridad de fondo: Disabled > Primary > Custom (si existe) > Active/Hover > Secondary
         background: root.is-disabled ? Theme.bg-tertiary :
-                   root.is-primary ? Theme.primary :
-                   root.is-active ? Theme.bg-hover :
-                   root.is-hovered ? Theme.bg-hover : 
-                   Theme.bg-secondary;
+                    root.is-primary ? Theme.primary :
+                    root.is-active ? Theme.bg-hover :
+                    root.is-hovered ? Theme.bg-hover :
+                    Theme.bg-secondary;
         
         border-width: root.is-active ? 2px : 0px;
         border-color: root.custom-color != transparent ? root.custom-color : Theme.primary;
@@ -54,8 +50,6 @@ export component IconButton {
             SvgIcon {
                 icon: root.icon;
                 size: root.icon-size;
-                // Aplicamos el color aquí
-                
             }
         }
         
@@ -67,24 +61,11 @@ export component IconButton {
             clicked => { root.clicked(); }
         }
     }
-
-    // Tooltip (opcional)
-    if root.tooltip != "" && root.is-hovered : Rectangle {
-        y: -35px;
-        x: (root.width - self.width) / 2;
-        width: tooltip-text.width + 16px;
-        height: 28px;
-        background: Theme.bg-tertiary;
-        border-radius: Theme.radius-sm;
-        drop-shadow-blur: 8px;
-        drop-shadow-color: Theme.shadow;
-        
-        tooltip-text := Text {
-            text: root.tooltip;
-            font-size: Theme.font-xs;
-            color: Theme.text-primary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+    
+    // Tooltip mejorado usando el componente
+    Tooltip {
+        text: root.tooltip;
+        visible-tooltip: root.is-hovered && !root.is-disabled;
+        position: root.tooltip-position;
     }
 }

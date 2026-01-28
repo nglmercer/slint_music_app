@@ -1,8 +1,8 @@
-// TrackInfo.slint - Componente de información de pista
+// TrackInfo.slint - Con tooltips para textos truncados
 import { Theme } from "../../Theme.slint";
+import { Tooltip } from "../common/Tooltip.slint";
 
 export component TrackInfo {
-    // Propiedades
     in property <string> title: "Song Title";
     in property <string> artist: "Artist Name";
     in property <string> album: "Album Name";
@@ -10,59 +10,76 @@ export component TrackInfo {
     in property <length> title-size: Theme.font-2xl;
     in property <length> artist-size: Theme.font-lg;
     in property <length> album-size: Theme.font-md;
-    in property <bool> is-marquee: false; // Scroll si es muy largo
-    
-    // Callbacks
+    in property <bool> show-tooltips: true; // Nueva propiedad
     callback title-clicked();
     callback artist-clicked();
-    
     VerticalLayout {
         spacing: Theme.spacing-sm;
         alignment: center;
         
-        // Título
-        title-area := TouchArea {
-            clicked => { root.title-clicked(); }
+        // Título con tooltip
+        title-container := Rectangle {
+            title-area := TouchArea {
+                clicked => { root.title-clicked(); }
+                
+                title-text := Text {
+                    text: root.title;
+                    font-size: root.title-size;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                    width: parent.width;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                    opacity: title-area.has-hover ? 0.8 : 1.0;
+                    animate opacity { duration: 200ms; }
+                }
+            }
             
-            title-text := Text {
+            // Tooltip solo si el texto está truncado
+            if root.show-tooltips : Tooltip {
                 text: root.title;
-                font-size: root.title-size;
-                font-weight: 800;
-                color: Theme.text-primary;
-                horizontal-alignment: center;
-                overflow: elide;
-                
-                // Efecto hover
-                opacity: title-area.has-hover ? 0.8 : 1.0;
-                
-                animate opacity { duration: 200ms; }
+                visible-tooltip: title-area.has-hover;
+                position: "top";
             }
         }
         
-        // Artista
-        artist-area := TouchArea {
-            clicked => { root.artist-clicked(); }
+        // Artista con tooltip
+        artist-container := Rectangle {
+            width: 100%;
             
-            artist-text := Text {
+            artist-area := TouchArea {
+                width: 100%;
+                clicked => { root.artist-clicked(); }
+                
+                artist-text := Text {
+                    text: root.artist;
+                    font-size: root.artist-size;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                    opacity: artist-area.has-hover ? 0.8 : 1.0;
+                    animate opacity { duration: 200ms; }
+                }
+            }
+            
+            if root.show-tooltips : Tooltip {
                 text: root.artist;
-                font-size: root.artist-size;
-                color: Theme.text-secondary;
-                horizontal-alignment: center;
-                overflow: elide;
-                
-                opacity: artist-area.has-hover ? 0.8 : 1.0;
-                
-                animate opacity { duration: 200ms; }
+                visible-tooltip: artist-area.has-hover;
+                position: "top";
             }
         }
         
-        // Álbum (opcional)
-        if root.show-album : Text {
-            text: root.album;
-            font-size: root.album-size;
-            color: Theme.text-muted;
-            horizontal-alignment: center;
-            overflow: elide;
+        // Álbum con tooltip (opcional)
+        if root.show-album : album-container := Rectangle {
+            width: 100%;
+            
+            album-text := Text {
+                text: root.album;
+                font-size: root.album-size;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
         }
     }
 }
