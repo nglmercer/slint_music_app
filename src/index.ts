@@ -129,18 +129,20 @@ function getTrackPath(song: Song): string {
 /**
  * Play a track by index
  */
-async function playTrack(state: PlayerState, index: number): Promise<void> {
+async function playTrack(state: PlayerState, index: number, restoreProgress: boolean = false): Promise<void> {
     if (index < 0 || index >= playlist.songs.length) return;
-    
-    updateTrackState(state, index);
-    
+
+    updateTrackState(state, index, restoreProgress);
+
     // Always prepare and play the track, regardless of is_playing state
     const song = playlist.songs[index];
     if (song) {
         const trackPath = getTrackPath(song);
         if (trackPath) {
             playlist.setIndex(index);
-            await playlist.playCurrentTrack();
+            // Pass the saved time if we're restoring progress
+            const seekToSeconds = restoreProgress ? state.current_time : undefined;
+            await playlist.playCurrentTrack(seekToSeconds);
         }
     }
     await savePlayerState(state);
@@ -346,14 +348,22 @@ async function main() {
         // Load saved player state
         const hasSavedState = await loadPlayerState(state);
         if (hasSavedState) {
-            playlist.loadState(storage, STORAGE_KEYS.PLAYER_STATE);
+            // Restore saved progress/time into the playlist manager
+            await playlist.loadState(storage, STORAGE_KEYS.PLAYER_STATE);
         }
-        
+
         // Start progress interval
         const progressInterval = setupProgressInterval(state);
-        
-        // Play initial track if applicable
-        await playTrack(state, state.current_index);
+
+        // Play initial track if applicable (pass restore flag if we have saved state with progress)
+        const shouldRestoreProgress = !!(hasSavedState && state.current_time > 0);
+        await playTrack(state, state.current_index, shouldRestoreProgress);
+
+        // Note: Seek position is now restored directly in playCurrentTrack
+        // The seek happens immediately after the track starts playing
+        if (shouldRestoreProgress) {
+            console.log(`🔄 Restoring playback position: ${state.current_time}s`);
+        }
         
         await window.run();
         

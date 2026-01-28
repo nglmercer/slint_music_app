@@ -143,7 +143,7 @@ export class PlaylistManager {
   /**
    * Play current track with lock mechanism to prevent race conditions
    */
- async playCurrentTrack(): Promise<void> {
+  async playCurrentTrack(seekToSeconds?: number): Promise<void> {
     if (this.tracks.length === 0) return;
 
     const track = this.tracks[this.currentTrackIndex];
@@ -159,7 +159,20 @@ export class PlaylistManager {
       }
 
       // Small delay to ensure miniaudio device is ready
-      setTimeout(() => this.player.play(), PLAYBACK_DEFAULTS.SEEK_DELAY_MS);
+      setTimeout(() => {
+        this.player.play();
+        // If a seek position was provided, seek to it after starting playback
+        if (seekToSeconds !== undefined && seekToSeconds > 0) {
+          // Wait a bit for the player to fully initialize before seeking
+          setTimeout(() => {
+            const duration = this.player.getDuration();
+            if (duration > 0 && seekToSeconds <= duration) {
+              this.player.seekTo(Math.round(seekToSeconds));
+              console.log(`✅ Seeked to ${seekToSeconds.toFixed(2)}s after track load`);
+            }
+          }, 100);
+        }
+      }, PLAYBACK_DEFAULTS.SEEK_DELAY_MS);
       this.monitorPlayback();
     } catch (e) {
       console.error("Playback failed", e);
@@ -248,13 +261,13 @@ export class PlaylistManager {
   /**
    * Go to specific track index (0-based)
    */
-  async goToTrack(index: number): Promise<void> {
+  async goToTrack(index: number, seekToSeconds?: number): Promise<void> {
     if (index < 0 || index >= this.tracks.length) {
       throw new Error(`Invalid track index: ${index}`);
     }
 
     this.currentTrackIndex = index;
-    await this.playCurrentTrack();
+    await this.playCurrentTrack(seekToSeconds);
   }
 
   /**
@@ -481,32 +494,13 @@ export class PlaylistManager {
     
     console.log("📁 State loaded:", state);
     
+    // Store the saved time for later restoration
+    const savedTime = state.currentTime;
+    
     // Play the saved track if tracks exist
     if (this.tracks.length > 0) {
-      await this.goToTrack(this.currentTrackIndex);
-      if (state.currentTime > 0) {
-        // Wait for track to load and start playing, then seek with retry
-        setTimeout(async () => {
-          // Wait for player to be ready
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          
-          // Retry seek until duration is available
-          let retries = 5;
-          while (retries > 0) {
-            const duration = this.player.getDuration();
-            if (duration > 0) {
-              await this.seekSeconds(state.currentTime);
-              console.log(`✅ Restored playback position: ${state.currentTime}s`);
-              break;
-            }
-            await new Promise(resolve => setTimeout(resolve, 200));
-            retries--;
-          }
-          if (retries === 0) {
-            console.warn("Could not restore playback position: duration not available");
-          }
-        }, 500);
-      }
+      // Pass the saved time to playCurrentTrack for immediate seek after load
+      await this.goToTrack(this.currentTrackIndex, savedTime);
       return true;
     }
     
