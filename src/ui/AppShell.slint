@@ -17,6 +17,8 @@ export component AppShell {
     property <int> menu-index: -1;
 
     VerticalLayout {
+        width: 100%;
+        height: 100%;
         spacing: 0px;
         AppHeader {
             current-view: AppState.current-view;
@@ -55,10 +57,14 @@ export component AppShell {
         }
 
         Rectangle {
+            width: 100%;
+            height: 100%;
             vertical-stretch: 1;
             background: Theme.background;
 
             if AppState.current-view == AppView.player : HorizontalLayout {
+                width: 100%;
+                height: 100%;
                 spacing: 0px;
                 PlayerView {
                     horizontal-stretch: 1;
@@ -81,6 +87,8 @@ export component AppShell {
             }
 
             if AppState.current-view == AppView.playlist : Playlist {
+                width: 100%;
+                height: 100%;
                 song-selected(index) => { PlayerState.select-track(index); }
                 add-song(title) => { PlayerState.add-song(title); }
                 clear-playlist => { root.confirm-clear-visible = true; }
@@ -88,6 +96,8 @@ export component AppShell {
             }
 
             if AppState.current-view == AppView.search : SearchView {
+                width: 100%;
+                height: 100%;
                 search-query: AppState.search-query;
                 search-results: AppState.search-results;
                 is-searching: AppState.search-loading;
@@ -98,9 +108,14 @@ export component AppShell {
                 }
             }
 
-            if AppState.current-view == AppView.library : LibraryView { }
+            if AppState.current-view == AppView.library : LibraryView {
+                width: 100%;
+                height: 100%;
+            }
 
             if AppState.current-view == AppView.settings : SettingsView {
+                width: 100%;
+                height: 100%;
                 back => { AppState.change-view(AppView.player); }
             }
 

@@ -13,6 +13,8 @@ export component PlayerView {
     in property <bool> compact-layout: false;
 
     VerticalLayout {
+        width: 100%;
+        height: 100%;
         padding-left: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
         padding-right: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
         padding-top: root.compact-layout ? Theme.spacing-sm : Theme.spacing-lg;
