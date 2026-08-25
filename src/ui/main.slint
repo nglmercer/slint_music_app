@@ -5,6 +5,7 @@ import { PlayerView } from "./components/player/PlayerView.slint";
 import { Playlist } from "./components/navigation/Playlist.slint";
 import { SearchView } from "./components/navigation/SearchView.slint";
 import { MiniPlayer } from "./components/player/MiniPlayer.slint";
+import { IconButton } from "./components/controls/IconButton.slint";
 
 export component MainWindow inherits Window {
     title: "Slint Music Player";
@@ -28,6 +29,35 @@ export component MainWindow inherits Window {
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 0px;
+
+            // Every secondary view has an explicit route back to the player.
+            if PlayerState.current-view != "player" : Rectangle {
+                height: 56px;
+                background: Theme.bg-secondary;
+
+                HorizontalLayout {
+                    padding-left: Theme.spacing-md;
+                    padding-right: Theme.spacing-md;
+                    spacing: Theme.spacing-sm;
+                    alignment: start;
+
+                    IconButton {
+                        icon: "previous";
+                        size: 36px;
+                        icon-size: 18px;
+                        tooltip: "Back to Player";
+                        clicked => { PlayerState.change-view("player"); }
+                    }
+
+                    Text {
+                        text: PlayerState.current-view;
+                        font-size: Theme.font-lg;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+                }
+            }
             
             // Vista principal (cambia según navegación)
             Rectangle {
@@ -39,12 +69,16 @@ export component MainWindow inherits Window {
                 }
                 
                 if PlayerState.current-view == "search" : SearchView {
+                    search-query: PlayerState.media-query;
+                    search-results: PlayerState.search-results;
+                    is-searching: false;
                     search(query) => {
-                        debug("Searching for:", query);
+                        PlayerState.search(query);
                     }
                     
                     result-clicked(index) => {
-                        debug("Play result:", index);
+                        PlayerState.select-track(index);
+                        PlayerState.change-view("player");
                     }
                 }
                 
@@ -72,11 +106,11 @@ export component MainWindow inherits Window {
                     }
                     
                     add-song => {
-                        debug("Add song clicked");
+                        PlayerState.add-song();
                     }
                     
                     clear-playlist => {
-                        debug("Clear playlist clicked");
+                        PlayerState.clear-playlist();
                     }
                 }
                 
@@ -205,7 +239,7 @@ export component MainWindow inherits Window {
                 }
                 
                 add-song => {
-                    PlayerState.add_song()
+                    PlayerState.add-song()
                 }
                 
                 clear-playlist => {

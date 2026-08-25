@@ -1,6 +1,7 @@
 export enum TrackEndReason {
     COMPLETED = "completed",
     MANUAL = "manual",
+    STOPPED = "stopped",
 }
 export enum TrackEvents {
     TRACK_START = "trackStart",

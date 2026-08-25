@@ -134,7 +134,7 @@ export component Playlist {
                     is-selected: index == root.current-index;
                     is-playing: index == root.current-index && PlayerState.is-playing;
                     show-album-art: true;
-                    cover-url: song.cover-url;
+                    cover-image: song.cover-image;
                     
                     clicked => {
                         root.song-selected(index);
@@ -142,7 +142,6 @@ export component Playlist {
                     
                     play-clicked => {
                         root.song-selected(index);
-                        PlayerState.play();
                     }
                 }
             }

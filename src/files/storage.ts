@@ -1,4 +1,5 @@
 import { unlink } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "path";
 
 export class JSONStorage {
@@ -12,14 +13,18 @@ export class JSONStorage {
     return path.join(this.storageDir, key.endsWith(".json") ? key : `${key}.json`);
   }
 
+  getDataDirectory(): string {
+    return this.storageDir;
+  }
+
   /**
    * Saves data to a JSON file.
    */
   async set(key: string, value: unknown): Promise<void> {
     const filePath = this.getPath(key);
     const content = JSON.stringify(value, null, 2);
-    
-    // Bun.write handles directory creation automatically in most environments
+
+    await mkdir(this.storageDir, { recursive: true });
     await Bun.write(filePath, content);
   }
 
@@ -33,7 +38,12 @@ export class JSONStorage {
       return null;
     }
 
-    return await file.json();
+    try {
+      return await file.json();
+    } catch (error) {
+      console.error(`Unable to read stored JSON for ${key}:`, error);
+      return null;
+    }
   }
 
   /**
@@ -49,8 +59,12 @@ export class JSONStorage {
   async remove(key: string): Promise<void> {
     try {
       await unlink(this.getPath(key));
-    } catch (e: any) {
-      if (e.code !== "ENOENT") throw e;
+    } catch (error: unknown) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? error.code
+          : undefined;
+      if (code !== "ENOENT") throw error;
     }
   }
 

@@ -1,15 +1,12 @@
 // PlayerState.slint - Estado global del reproductor
 export struct Song {
+    index: int,
     title: string,
     artist: string,
     album: string,
     duration: int, // en segundos
-    cover-url: string,
+    cover-image: image,
 }
-// { title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 243, cover-url: "" },
-// { title: "Reunion", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 312, cover-url: "" },
-// { title: "Wait", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 347, cover-url: "" },
-// { title: "Outro", artist: "M83", album: "Hurry Up, We're Dreaming", duration: 458, cover-url: "" },
 export global PlayerState {
     // Estado de reproducción
     in-out property <bool> is-playing: false;
@@ -22,8 +19,8 @@ export global PlayerState {
     in-out property <string> current-title: "Select a Track";
     in-out property <string> current-artist: "unknown";
     in-out property <string> current-album: "unknown";
-    in-out property <int> current-duration: 243; // segundos
-    in-out property <image> current-cover-image; // Imagen de carátula cargada desde buffer
+    in-out property <int> current-duration: 0; // segundos
+    in-out property <image> current-cover-image;
     
     // Progreso y volumen
     in-out property <float> progress: 0.0; // 0.0 a 1.0
@@ -35,6 +32,7 @@ export global PlayerState {
     in-out property <[Song]> playlist: [
 
     ];
+    in-out property <[Song]> search-results: [];
     
     in-out property <string> media-query: "";
     in-out property <string> current-view: "player"; // player, playlist, search, settings
@@ -51,9 +49,8 @@ export global PlayerState {
     callback toggle-shuffle();
     callback toggle-repeat();
     callback select-track(int);
-    callback add-to-playlist(Song);
-    callback remove-from-playlist(int);
     callback change-view(string);
-    callback add_song();
+    callback search(string);
+    callback add-song();
     callback clear-playlist();
 }

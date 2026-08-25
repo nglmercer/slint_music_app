@@ -1,6 +1,5 @@
 // SongItem.slint - Componente individual de canción en lista mejorado con SVG
 import { Theme } from "../../Theme.slint";
-import { PlayerState } from "../../PlayerState.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component SongItem {
@@ -14,7 +13,7 @@ export component SongItem {
     in property <bool> show-index: true;
     in property <bool> show-duration: true;
     in property <bool> show-album-art: false;
-    in property <string> cover-url: ""; // URL de la carátula
+    in property <image> cover-image;
     
     // Callbacks
     callback clicked();
@@ -86,7 +85,7 @@ export component SongItem {
                 }
             }
             
-            // Album art (opcional) - placeholder visual
+            // Album art (opcional) with runtime artwork and a fallback icon.
             if root.show-album-art : Rectangle {
                 width: 48px;
                 height: 48px;
@@ -94,8 +93,14 @@ export component SongItem {
                 background: Theme.bg-tertiary;
                 clip: true;
                 
-                // Icono SVG por defecto (nota musical)
-                SvgIcon {
+                if root.cover-image.width > 0 && root.cover-image.height > 0 : Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.cover-image;
+                    image-fit: cover;
+                }
+
+                if root.cover-image.width <= 0 || root.cover-image.height <= 0 : SvgIcon {
                     icon: "logo";
                     size: 24px;
                     color: Theme.text-muted;

@@ -157,13 +157,19 @@ export component SearchView {
             
             ListView {
                 for song[index] in root.search-results : SongItem {
+                    index: song.index;
                     title: song.title;
                     artist: song.artist;
                     duration: song.duration;
                     show-album-art: true;
+                    cover-image: song.cover-image;
                     
                     clicked => {
-                        root.result-clicked(index);
+                        root.result-clicked(song.index);
+                    }
+
+                    play-clicked => {
+                        root.result-clicked(song.index);
                     }
                 }
             }

@@ -4,52 +4,49 @@ import {
   isFormatSupported,
 } from "miniaudio_node";
 import type { AudioPlayerConfig } from "miniaudio_node";
-import Logger from "../utils/logger";
-import { TrackEndReason, TrackEvents, PLAYBACK_DEFAULTS } from "./const";
 import type { Song } from "../files/scanner";
+import { TrackEndReason, TrackEvents, PLAYBACK_DEFAULTS } from "./const";
+import type { RepeatMode } from "./state";
 
+type NativePlaybackState = "Stopped" | "Loaded" | "Playing" | "Paused";
 export type Track = string | Buffer;
-/**
- * function
- * `wait` 
- */
-function throttle<T extends (...args: any[]) => void>(
-  func: T, 
-  limit: number
-): (...args: Parameters<T>) => void {
-  let inThrottle: boolean = false;
+type TrackStartListener = (track: Track, index: number) => void;
+type TrackEndListener = (
+  track: Track,
+  index: number,
+  reason: TrackEndReason,
+) => void;
+type PlaylistEndListener = () => void;
+type PlaylistListener =
+  | TrackStartListener
+  | TrackEndListener
+  | PlaylistEndListener;
 
-  return function(this: any, ...args: Parameters<T>) {
-    if (!inThrottle) {
-      func.apply(this, args);
-      inThrottle = true;
-
-      setTimeout(() => {
-        inThrottle = false;
-      }, limit);
-    }
-  };
-}
 /**
- * Playlist manager class for handling multiple audio files and buffers
- * with race condition prevention and proper state management.
+ * Owns the audio engine and is the single authoritative playback path.
+ * UI actions, automatic completion, and track selection all end up in
+ * playCurrentTrack().
  */
 export class PlaylistManager {
-  private player: AudioPlayer;
+  private readonly player: AudioPlayer;
   private tracks: Track[] = [];
-  public songs: Song[] = []; // Store song metadata (made public for access)
-  private currentTrackIndex: number = 0;
-  private loop: boolean = false;
+  public songs: Song[] = [];
+  private currentTrackIndex = 0;
+  private repeatMode: RepeatMode = "off";
+  private shuffle = false;
 
-  // State management for preventing race conditions
-  private monitorInterval: NodeJS.Timeout | null = null;
-  private isStopping: boolean = false;
-  
-  // Track loading state
-  private isTrackLoading: boolean = false;
-  private trackLoadPromise: Promise<void> | null = null;
-  
-  // Event callbacks
+  private monitorInterval: ReturnType<typeof setInterval> | null = null;
+  private playbackGeneration = 0;
+  private monitorGeneration = 0;
+  private isStopping = false;
+  private isTrackLoaded = false;
+  private trackStarted = false;
+  private trackEndEmitted = false;
+  private completionHandled = false;
+  private shuffleQueue: number[] = [];
+  private shuffleHistory: number[] = [];
+  private transitionChain: Promise<void> = Promise.resolve();
+
   public onTrackStart?: (track: Track, index: number) => void;
   public onTrackEnd?: (
     track: Track,
@@ -57,581 +54,690 @@ export class PlaylistManager {
     reason: TrackEndReason,
   ) => void;
   public onPlaylistEnd?: () => void;
+  public onPlaybackError?: (track: Track, index: number, error: unknown) => void;
 
-  constructor(options?: AudioPlayerConfig | undefined) {
+  constructor(options?: AudioPlayerConfig) {
     this.player = createAudioPlayer(options);
   }
-  log(name: string, ...args: any[]) {
-    Logger.info(name, ...args);
-  }
-  warn(name: string, ...args: any[]) {
-    Logger.warn(name, ...args);
-  }
-  setIndex(index: number) {
+
+  setIndex(index: number): void {
     if (index >= 0 && index < this.tracks.length) {
-      this.currentTrackIndex = index;
+      this.currentTrackIndex = Math.floor(index);
+      if (this.shuffle) this.removeFromShuffleQueue(this.currentTrackIndex);
     }
   }
-  /**
-   * Load multiple tracks into playlist with metadata scanning
-   */
+
   async loadTracks(tracks: Track[]): Promise<void> {
-      const validTracks: Track[] = [];
-      for (const track of tracks) {
-        if (typeof track === "string") {
-          const extension = track.split(".").pop()?.toLowerCase();
-          if (extension && isFormatSupported(extension)) {
-            validTracks.push(track);
-          }
-        } else {
-          validTracks.push(track);
-        }
+    if (this.isTrackLoaded) await this.stop();
+    const validTracks: Track[] = [];
+    for (const track of tracks) {
+      if (typeof track === "string") {
+        const extension = track.split(".").pop()?.toLowerCase();
+        if (extension && isFormatSupported(extension)) validTracks.push(track);
+      } else if (track.length > 0) {
+        validTracks.push(track);
       }
-      this.tracks = validTracks;
     }
 
-  /**
-   * Add a single track to the end of the playlist
-   */
+    this.clearMonitorInterval();
+    this.playbackGeneration += 1;
+    this.tracks = validTracks;
+    this.songs = [];
+    this.currentTrackIndex = Math.min(
+      this.currentTrackIndex,
+      Math.max(0, this.tracks.length - 1),
+    );
+    this.resetPlaybackFlags();
+    this.resetShuffleState();
+  }
+
   async addTrack(track: Track): Promise<void> {
-    // Validate track
     if (typeof track === "string") {
-      const extension = track.split(".")?.pop()?.toLowerCase();
+      const extension = track.split(".").pop()?.toLowerCase();
       if (!extension || !isFormatSupported(extension)) {
         throw new Error(`Unsupported format or invalid extension: ${track}`);
       }
 
-      const fs = await import("node:fs");
-      if (!fs.existsSync(track)) {
+      const { stat } = await import("node:fs/promises");
+      const stats = await stat(track).catch(() => null);
+      if (!stats?.isFile()) {
         throw new Error(`File not found: ${track}`);
       }
     }
 
     this.tracks.push(track);
-    console.log(`✅ Added track. Total: ${this.tracks.length}`);
+    if (this.shuffle) this.shuffleQueue.push(this.tracks.length - 1);
   }
 
-  /**
-   * Load songs with metadata using the library's AudioDecoder
-   */
   async loadSongs(songs: Song[]): Promise<void> {
-    this.songs = songs;
-    this.tracks = songs.map(song => song.path);
-    console.log(`✅ Loaded ${songs.length} songs from metadata scan`);
+    await this.replaceSongs(songs);
   }
 
   /**
-   * Get metadata for current track using library methods
+   * Replace metadata without needlessly interrupting the currently playing
+   * file when an external folder is appended to the playlist.
    */
-  getCurrentTrackMetadata() {
-    if (this.currentTrackIndex >= 0 && this.currentTrackIndex < this.songs.length) {
-      return this.songs[this.currentTrackIndex];
+  async replaceSongs(songs: Song[]): Promise<void> {
+    await this.enqueueTransition(() => this.replaceSongsInternal(songs));
+  }
+
+  private async replaceSongsInternal(songs: Song[]): Promise<void> {
+    const oldCurrentPath = this.songs[this.currentTrackIndex]?.path;
+    const preserveCurrentPlayback =
+      this.isTrackLoaded &&
+      typeof oldCurrentPath === "string" &&
+      oldCurrentPath === songs[this.currentTrackIndex]?.path;
+    const wasTrackStarted = this.trackStarted;
+
+    if (!preserveCurrentPlayback && this.isTrackLoaded) {
+      this.stopImmediately();
     }
-    return null;
-  }
 
-  /**
-   * Get metadata for a specific track index
-   */
-  getTrackMetadata(index: number) {
-    if (index >= 0 && index < this.songs.length) {
-      return this.songs[index];
+    this.clearMonitorInterval();
+    this.playbackGeneration += 1;
+    this.songs = [...songs];
+    this.tracks = songs.map((song) => song.path);
+    this.currentTrackIndex = Math.min(
+      this.currentTrackIndex,
+      Math.max(0, this.tracks.length - 1),
+    );
+    if (preserveCurrentPlayback) {
+      this.isStopping = false;
+      this.isTrackLoaded = true;
+      this.trackStarted = wasTrackStarted;
+      this.trackEndEmitted = false;
+      this.completionHandled = false;
+      if (this.trackStarted) this.monitorPlayback(this.playbackGeneration);
+    } else {
+      this.resetPlaybackFlags();
     }
-    return null;
+    this.resetShuffleState();
   }
 
-  /**
-   * Play current track with lock mechanism to prevent race conditions
-   */
+  getCurrentTrackMetadata(): Song | null {
+    return this.getTrackMetadata(this.currentTrackIndex);
+  }
+
+  getTrackMetadata(index: number): Song | null {
+    return index >= 0 && index < this.songs.length
+      ? this.songs[index] ?? null
+      : null;
+  }
+
+  /** Load and start the selected track exactly once. */
   async playCurrentTrack(seekToSeconds?: number): Promise<void> {
     if (this.tracks.length === 0) return;
 
     const track = this.tracks[this.currentTrackIndex];
+    if (track === undefined) return;
+
+    this.isStopping = false;
+    this.clearMonitorInterval();
+    this.notifyTrackEnd(TrackEndReason.MANUAL);
+    this.stopNativePlayerForTransition();
+
+    const generation = ++this.playbackGeneration;
+    this.isTrackLoaded = false;
+    this.trackStarted = false;
+    this.trackEndEmitted = false;
+    this.completionHandled = false;
+
     try {
       if (typeof track === "string") {
         this.player.loadFile(track);
       } else {
-        if (!track){
-          this.warn('track is undefined')
-          return
-        }
         this.player.loadBuffer(Array.from(track));
       }
 
-      // Small delay to ensure miniaudio device is ready
-      setTimeout(() => {
-        this.player.play();
-        // If a seek position was provided, seek to it after starting playback
-        if (seekToSeconds !== undefined && seekToSeconds > 0) {
-          // Wait a bit for the player to fully initialize before seeking
-          setTimeout(() => {
-            const duration = this.player.getDuration();
-            if (duration > 0 && seekToSeconds <= duration) {
-              this.player.seekTo(Math.round(seekToSeconds));
-              console.log(`✅ Seeked to ${seekToSeconds.toFixed(2)}s after track load`);
-            }
-          }, 100);
-        }
-      }, PLAYBACK_DEFAULTS.SEEK_DELAY_MS);
-      this.monitorPlayback();
-    } catch (e) {
-      console.error("Playback failed", e);
+      this.player.play();
+      this.isTrackLoaded = true;
+      this.trackStarted = true;
+
+      try {
+        this.onTrackStart?.(track, this.currentTrackIndex);
+      } catch (error) {
+        console.error("Track-start listener failed:", error);
+      }
+
+      const seek = this.validSeekSeconds(seekToSeconds);
+      if (seek > 0) this.scheduleSeek(generation, seek);
+      this.monitorPlayback(generation);
+    } catch (error) {
+      this.isTrackLoaded = false;
+      this.trackStarted = false;
+      this.clearMonitorInterval();
+      console.error("Playback failed:", error);
+      try {
+        this.onPlaybackError?.(track, this.currentTrackIndex, error);
+      } catch (listenerError) {
+        console.error("Playback-error listener failed:", listenerError);
+      }
     }
   }
 
+  private validSeekSeconds(value: number | undefined): number {
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : 0;
+  }
+
+  private scheduleSeek(generation: number, seekToSeconds: number): void {
+    setTimeout(() => {
+      if (generation !== this.playbackGeneration || !this.isTrackLoaded) return;
+
+      try {
+        const duration = this.player.getDuration();
+        if (duration > 0) {
+          this.player.seekTo(Math.min(Math.round(seekToSeconds), Math.floor(duration)));
+        }
+      } catch (error) {
+        console.error("Unable to restore playback position:", error);
+      }
+    }, PLAYBACK_DEFAULTS.SEEK_DELAY_MS);
+  }
+
   /**
-   * Monitor playback and advance to next track when needed
+   * Only a stopped player at the end of a started track is completion.
+   * Loaded, paused, and startup states are deliberately ignored.
    */
-  private monitorPlayback(): void {
+  private monitorPlayback(generation: number): void {
     this.clearMonitorInterval();
+    this.monitorGeneration = generation;
 
     this.monitorInterval = setInterval(() => {
-      if (this.isStopping) {
+      if (
+        this.isStopping ||
+        generation !== this.playbackGeneration ||
+        this.monitorGeneration !== generation ||
+        !this.trackStarted
+      ) {
         return;
       }
 
       try {
-        const isPlayerReallyPlaying = this.player.isPlaying();
+        const state = String(this.player.getState()) as NativePlaybackState;
+        if (state !== "Stopped") return;
 
-        if (!isPlayerReallyPlaying) {
-          this.clearMonitorInterval();
+        const duration = this.player.getDuration();
+        const currentTime = this.player.getCurrentTime();
+        const reachedEnd =
+          duration > 0 &&
+          Number.isFinite(currentTime) &&
+          currentTime >= Math.max(0, duration - 0.25);
+        if (!reachedEnd || this.completionHandled) return;
 
-          const currentTrack = this.tracks[this.currentTrackIndex];
-          if (currentTrack && this.onTrackEnd) {
-            this.onTrackEnd(currentTrack, this.currentTrackIndex, TrackEndReason.COMPLETED);
-          }
-
-          setImmediate(() => {
-            if (!this.isStopping) {
-              this.nextTrack();
-            }
-          });
-        }
+        this.completionHandled = true;
+        this.clearMonitorInterval();
+        this.notifyTrackEnd(TrackEndReason.COMPLETED);
+        void this.advanceAfterCompletion(generation);
       } catch (error) {
-        console.error({error});
+        console.error("Playback monitor failed:", error);
         this.clearMonitorInterval();
       }
     }, PLAYBACK_DEFAULTS.MONITOR_INTERVAL_MS);
   }
 
-  /**
-   * Clear monitoring interval safely
-   */
-  private clearMonitorInterval(): void {
-    if (this.monitorInterval) {
-      clearInterval(this.monitorInterval);
-      this.monitorInterval = null;
-    }
-  }
+  private async advanceAfterCompletion(generation: number): Promise<void> {
+    await this.enqueueTransition(async () => {
+      if (generation !== this.playbackGeneration || this.isStopping) return;
 
-  /**
-   * Play next track in playlist
-   */
-  async nextTrack(): Promise<void> {
-
-    this.currentTrackIndex++;
-
-    if (this.currentTrackIndex >= this.tracks.length) {
-      if (this.loop) {
-        this.currentTrackIndex = 0;
-        console.log({looping: true});
-      } else {
-        console.log({end_of_playlist: true});
-        this.clearMonitorInterval();
-
-        if (this.onPlaylistEnd) {
-          this.onPlaylistEnd();
-        }
+      if (this.repeatMode === "one") {
+        await this.playCurrentTrack();
         return;
       }
+
+      await this.advanceToNext(false);
+    });
+  }
+
+  private async advanceToNext(emitManualEnd: boolean): Promise<void> {
+    if (this.tracks.length === 0) return;
+
+    this.clearMonitorInterval();
+    if (emitManualEnd) this.notifyTrackEnd(TrackEndReason.MANUAL);
+    this.stopNativePlayerForTransition();
+
+    const nextIndex = this.pickNextIndex();
+    if (nextIndex === null) {
+      this.isTrackLoaded = false;
+      this.trackStarted = false;
+      this.playbackGeneration += 1;
+      try {
+        this.onPlaylistEnd?.();
+      } catch (error) {
+        console.error("Playlist-end listener failed:", error);
+      }
+      return;
     }
 
+    if (this.shuffle && nextIndex !== this.currentTrackIndex) {
+      this.shuffleHistory.push(this.currentTrackIndex);
+    }
+    this.currentTrackIndex = nextIndex;
     await this.playCurrentTrack();
   }
 
-  /**
-   * Play previous track
-   */
+  private pickNextIndex(): number | null {
+    if (this.shuffle) {
+      if (this.shuffleQueue.length === 0 && this.repeatMode === "all") {
+        this.resetShuffleQueue();
+      }
+      const next = this.shuffleQueue.shift();
+      return next === undefined ? null : next;
+    }
+
+    if (this.currentTrackIndex + 1 < this.tracks.length) {
+      return this.currentTrackIndex + 1;
+    }
+    return this.repeatMode === "all" ? 0 : null;
+  }
+
+  async nextTrack(): Promise<void> {
+    await this.enqueueTransition(() => this.advanceToNext(true));
+  }
+
   async previousTrack(): Promise<void> {
+    await this.enqueueTransition(() => this.previousTrackInternal());
+  }
 
-    this.currentTrackIndex = Math.max(0, this.currentTrackIndex - 1);
+  private async previousTrackInternal(): Promise<void> {
+    if (this.tracks.length === 0) return;
+
+    this.clearMonitorInterval();
+    this.notifyTrackEnd(TrackEndReason.MANUAL);
+    this.stopNativePlayerForTransition();
+
+    let previousIndex: number;
+    if (this.shuffle && this.shuffleHistory.length > 0) {
+      previousIndex = this.shuffleHistory.pop()!;
+      this.removeFromShuffleQueue(previousIndex);
+      this.shuffleQueue.unshift(this.currentTrackIndex);
+    } else if (this.currentTrackIndex > 0) {
+      previousIndex = this.currentTrackIndex - 1;
+    } else {
+      previousIndex = this.repeatMode === "all" ? this.tracks.length - 1 : 0;
+    }
+
+    this.currentTrackIndex = previousIndex;
     await this.playCurrentTrack();
   }
 
-  /**
-   * Go to specific track index (0-based)
-   */
   async goToTrack(index: number, seekToSeconds?: number): Promise<void> {
-    if (index < 0 || index >= this.tracks.length) {
+    if (index < 0 || index >= this.tracks.length || !Number.isInteger(index)) {
       throw new Error(`Invalid track index: ${index}`);
     }
 
-    this.currentTrackIndex = index;
-    await this.playCurrentTrack(seekToSeconds);
+    await this.enqueueTransition(async () => {
+      this.clearMonitorInterval();
+      this.notifyTrackEnd(TrackEndReason.MANUAL);
+      this.stopNativePlayerForTransition();
+      this.currentTrackIndex = index;
+      if (this.shuffle) this.removeFromShuffleQueue(index);
+      await this.playCurrentTrack(seekToSeconds);
+    });
   }
 
-  /**
-   * Pause current playback
-   */
   pause(): void {
+    void this.enqueueTransition(async () => {
+      this.pauseImmediately();
+    });
+  }
+
+  private pauseImmediately(): void {
     try {
-      this.player.pause();
+      if (this.isTrackLoaded) this.player.pause();
       this.clearMonitorInterval();
-      console.log("⏸️  Paused");
     } catch (error) {
       console.error("Failed to pause:", error);
     }
   }
 
-  /**
-   * Resume playback
-   */
-  async resume(): Promise<void> {
-    if (this.data.duration > 0){
-
-      this.player.play();
-      this.monitorPlayback();
-      this.log("Resume");
-      return;
-    }
-
-    if (this.tracks.length > 0) {
-      await this.playCurrentTrack();
-    }
+  async resume(seekToSeconds?: number): Promise<void> {
+    await this.enqueueTransition(() => this.resumeInternal(seekToSeconds));
   }
 
-  /**
-   * Stop playback and reset to beginning
-   */
+  private async resumeInternal(seekToSeconds?: number): Promise<void> {
+    if (this.tracks.length === 0) return;
+
+    this.isStopping = false;
+    try {
+      const state = String(this.player.getState()) as NativePlaybackState;
+      if (this.isTrackLoaded && state !== "Stopped") {
+        this.player.play();
+        this.monitorPlayback(this.playbackGeneration);
+        return;
+      }
+    } catch (error) {
+      console.error("Failed to resume playback:", error);
+    }
+
+    await this.playCurrentTrack(seekToSeconds);
+  }
+
   async stop(): Promise<void> {
+    await this.enqueueTransition(async () => {
+      this.stopImmediately();
+    });
+  }
+
+  private stopImmediately(): void {
     this.isStopping = true;
     this.clearMonitorInterval();
+    this.playbackGeneration += 1;
+    this.notifyTrackEnd(TrackEndReason.STOPPED);
 
-    try {
-      this.player.stop();
-    } catch (error) {
-      console.error({error});
-    }
-
-    this.currentTrackIndex = 0;
-  }
-
-  /**
-   * Skip current track immediately
-   */
-  async skip(): Promise<void> {
-    await this.stop();
-    await this.nextTrack();
-  }
-
-  /**
-   * Remove track from playlist
-   */
-  removeTrack(index: number): Track | null {
-    if (index < 0 || index >= this.tracks.length) {
-      return null;
-    }
-
-    const removed = this.tracks.splice(index, 1)[0];
-    this.songs.splice(index, 1);
-
-    if (index < this.currentTrackIndex) {
-      this.currentTrackIndex--;
-    } else if (index === this.currentTrackIndex) {
-      this.stop();
-      if (
-        this.tracks.length > 0 &&
-        this.currentTrackIndex >= this.tracks.length
-      ) {
-        this.currentTrackIndex = Math.max(0, this.tracks.length - 1);
+    if (this.isTrackLoaded) {
+      try {
+        this.player.stop();
+      } catch (error) {
+        console.error("Failed to stop playback:", error);
       }
     }
 
-    console.log(
-      {removed: removed, currentTrackIndex: this.currentTrackIndex, tracksLength: this.tracks.length}
-    );
-    return removed || null;
+    this.isTrackLoaded = false;
+    this.trackStarted = false;
   }
 
-  /**
-   * Set looping mode
-   */
+  async skip(): Promise<void> {
+    await this.enqueueTransition(() => this.advanceToNext(true));
+  }
+
+  removeTrack(index: number): Track | null {
+    if (index < 0 || index >= this.tracks.length) return null;
+
+    const removingCurrentTrack = index === this.currentTrackIndex;
+    if (removingCurrentTrack) this.stopImmediately();
+
+    const [removed] = this.tracks.splice(index, 1);
+    this.songs.splice(index, 1);
+    if (this.shuffle) {
+      this.shuffleQueue = this.shuffleQueue
+        .filter((queueIndex) => queueIndex !== index)
+        .map((queueIndex) => (queueIndex > index ? queueIndex - 1 : queueIndex));
+      this.shuffleHistory = this.shuffleHistory
+        .filter((historyIndex) => historyIndex !== index)
+        .map((historyIndex) => (historyIndex > index ? historyIndex - 1 : historyIndex));
+    }
+
+    if (this.tracks.length === 0) {
+      this.currentTrackIndex = 0;
+    } else if (index < this.currentTrackIndex) {
+      this.currentTrackIndex -= 1;
+    } else if (this.currentTrackIndex >= this.tracks.length) {
+      this.currentTrackIndex = this.tracks.length - 1;
+    }
+
+    return removed ?? null;
+  }
+
+  setRepeatMode(mode: RepeatMode): void {
+    this.repeatMode = mode;
+  }
+
+  getRepeatMode(): RepeatMode {
+    return this.repeatMode;
+  }
+
   setLoop(enabled: boolean): void {
-    this.loop = enabled;
-    console.log({loop: this.loop});
+    this.setRepeatMode(enabled ? "all" : "off");
   }
 
-  /**
-   * Set volume (0.0 to 1.0)
-   */
+  setShuffle(enabled: boolean): void {
+    this.shuffle = enabled;
+    this.shuffleHistory = [];
+    if (enabled) this.resetShuffleQueue();
+    else this.shuffleQueue = [];
+  }
+
+  isShuffleEnabled(): boolean {
+    return this.shuffle;
+  }
+
   setVolume(volume: number): void {
-    if (volume < 0 || volume > 1) {
-      this.warn("Volume must be between 0.0 and 1.0");
-      return;
+    if (!Number.isFinite(volume)) return;
+    const normalized = Math.min(1, Math.max(0, volume));
+    try {
+      this.player.setVolume(normalized);
+    } catch (error) {
+      console.error("Failed to set volume:", error);
     }
-    this.player.setVolume(volume);
-    console.log({volume});
   }
 
-  /**
-   * Seek to a specific position in the current track (percentage 0.0-1.0)
-   */
   async seek(position: number): Promise<void> {
-    if (this.tracks.length === 0) {
-      this.warn("No tracks to seek in");
-      return;
-    }
+    if (this.tracks.length === 0 || !Number.isFinite(position)) return;
 
-    const duration = this.player.getDuration();
-    if (duration <= 0) {
-      this.warn("Duration is 0, cannot seek");
-      return;
-    }
+    const duration = this.getDuration();
+    if (duration <= 0) return;
 
-    // position is a percentage (0.0 to 1.0)
-    const seekPosition = position;
-    if (seekPosition < 0 || seekPosition > 1) {
-      this.warn("Seek percentage must be between 0.0 and 1.0", { position });
-      return;
-    }
-
-    const seekTime = duration * seekPosition;
+    const normalized = Math.min(1, Math.max(0, position));
     try {
-        this.player.seekTo(Math.round(seekTime));
-        console.log(`✅ Seeked to ${seekTime.toFixed(2)}s / ${duration.toFixed(2)}s (${(seekPosition * 100).toFixed(1)}%)`);
+      this.player.seekTo(Math.round(duration * normalized));
     } catch (error) {
-      console.error({error});
+      console.error("Failed to seek:", error);
     }
   }
 
-  /**
-   * Seek to a specific time in seconds
-   */
   async seekSeconds(seconds: number): Promise<void> {
-    if (this.tracks.length === 0) {
-      this.warn("No tracks to seek in");
-      return;
-    }
+    if (this.tracks.length === 0 || !Number.isFinite(seconds)) return;
 
-    const duration = this.player.getDuration();
-    if (duration <= 0) {
-      this.warn("Duration is 0, cannot seek");
-      return;
-    }
-
-    if (seconds < 0 || seconds > duration) {
-      this.warn("Seek seconds must be between 0 and duration", { seconds, duration });
-      return;
-    }
+    const duration = this.getDuration();
+    if (duration <= 0) return;
 
     try {
-      this.player.seekTo(Math.round(seconds));
-      console.log(`✅ Seeked to ${seconds.toFixed(2)}s / ${duration.toFixed(2)}s`);
+      this.player.seekTo(Math.round(Math.min(duration, Math.max(0, seconds))));
     } catch (error) {
-      console.error({error});
+      console.error("Failed to seek:", error);
     }
   }
 
-  /**
-   * Get current playback position in seconds
-   */
   getCurrentTime(): number {
-    return this.player.getCurrentTime();
+    try {
+      const currentTime = this.player.getCurrentTime();
+      return Number.isFinite(currentTime) ? Math.max(0, currentTime) : 0;
+    } catch {
+      return 0;
+    }
   }
 
-  /**
-   * Get total duration in seconds
-   */
   getDuration(): number {
-    return this.player.getDuration();
+    try {
+      const duration = this.player.getDuration();
+      return Number.isFinite(duration) ? Math.max(0, duration) : 0;
+    } catch {
+      return 0;
+    }
   }
 
-  /**
-   * Get playback progress (0.0 to 1.0)
-   */
   getProgress(): number {
     const duration = this.getDuration();
-    if (duration <= 0) return 0;
-    return this.getCurrentTime() / duration;
+    if (!Number.isFinite(duration) || duration <= 0) return 0;
+    return Math.min(1, Math.max(0, this.getCurrentTime() / duration));
   }
 
-  /**
-   * Save playback state to storage
-   */
-  async saveState(storage: { set: (key: string, value: any) => Promise<void> }, key: string): Promise<void> {
-    const state = {
-      currentTrackIndex: this.currentTrackIndex,
-      currentTime: this.getCurrentTime(),
-      volume: this.getVolume(),
-      loop: this.loop,
-      timestamp: Date.now(),
-    };
-    await storage.set(key, state);
-    console.log("📁 State saved:", state);
-  }
-
-  /**
-   * Load playback state from storage
-   */
-  async loadState(storage: { get: <T>(key: string) => Promise<T | null> }, key: string): Promise<boolean> {
-    const state = await storage.get<{
-      currentTrackIndex: number;
-      currentTime: number;
-      volume: number;
-      loop: boolean;
-      timestamp: number;
-    }>(key);
-    
-    if (!state) {
-      console.log("No saved state found");
-      return false;
-    }
-    
-    // Always restore state (remove time restriction for better UX)
-    this.currentTrackIndex = Math.min(state.currentTrackIndex, this.tracks.length - 1);
-    this.setVolume(state.volume);
-    this.loop = state.loop;
-    
-    console.log("📁 State loaded:", state);
-    
-    // Store the saved time for later restoration
-    const savedTime = state.currentTime;
-    
-    // Play the saved track if tracks exist
-    if (this.tracks.length > 0) {
-      // Pass the saved time to playCurrentTrack for immediate seek after load
-      await this.goToTrack(this.currentTrackIndex, savedTime);
-      return true;
-    }
-    
-    return false;
-  }
-
-  /**
-   * Get volume
-   */
   getVolume(): number {
-    return this.player.getVolume();
+    try {
+      const volume = this.player.getVolume();
+      return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0;
+    } catch {
+      return 0;
+    }
   }
 
-  /**
-   * Get current track index
-   */
   getCurrentIndex(): number {
     return this.currentTrackIndex;
   }
 
-  /**
-   * Get total tracks
-   */
   getTotalTracks(): number {
     return this.tracks.length;
   }
 
-  /**
-   * Get playlist status
-   */
+  hasLoadedTrack(): boolean {
+    return this.isTrackLoaded;
+  }
+
+  isPlaying(): boolean {
+    try {
+      return this.player.isPlaying();
+    } catch {
+      return false;
+    }
+  }
+
   getStatus() {
     const currentTrack = this.tracks[this.currentTrackIndex];
     return {
       totalTracks: this.tracks.length,
-      currentTrack: this.currentTrackIndex + 1,
+      currentTrack: this.tracks.length === 0 ? 0 : this.currentTrackIndex + 1,
       currentTrackPath:
-        typeof currentTrack === "string" ? currentTrack : "Buffer",
-      loop: this.loop,
-      volume: this.player.getVolume(),
+        typeof currentTrack === "string" ? currentTrack : currentTrack ? "Buffer" : null,
+      repeatMode: this.repeatMode,
+      shuffle: this.shuffle,
+      volume: this.getVolume(),
       isStopping: this.isStopping,
     };
   }
 
-  /**
-   * Event handlers
-   */
   on(
     event: TrackEvents.TRACK_START,
     callback: (track: Track, index: number) => void,
   ): void;
   on(
     event: TrackEvents.TRACK_END,
-    callback: (
-      track: Track,
-      index: number,
-      reason: TrackEndReason,
-    ) => void,
+    callback: (track: Track, index: number, reason: TrackEndReason) => void,
   ): void;
   on(event: TrackEvents.PLAYLIST_END, callback: () => void): void;
-  on(event: string, callback: any): void {
+  on(event: TrackEvents, callback: PlaylistListener): void {
     switch (event) {
       case TrackEvents.TRACK_START:
-        this.onTrackStart = callback;
+        this.onTrackStart = callback as (track: Track, index: number) => void;
         break;
       case TrackEvents.TRACK_END:
-        this.onTrackEnd = callback;
+        this.onTrackEnd = callback as (
+          track: Track,
+          index: number,
+          reason: TrackEndReason,
+        ) => void;
         break;
       case TrackEvents.PLAYLIST_END:
-        this.onPlaylistEnd = callback;
+        this.onPlaylistEnd = callback as () => void;
         break;
     }
   }
 
-  /**
-   * Remove event handlers
-   */
   removeListener(event: TrackEvents): void {
-    switch (event) {
-      case TrackEvents.TRACK_START:
-        this.onTrackStart = undefined;
-        break;
-      case TrackEvents.TRACK_END:
-        this.onTrackEnd = undefined;
-        break;
-      case TrackEvents.PLAYLIST_END:
-        this.onPlaylistEnd = undefined;
-        break;
-    }
+    if (event === TrackEvents.TRACK_START) this.onTrackStart = undefined;
+    if (event === TrackEvents.TRACK_END) this.onTrackEnd = undefined;
+    if (event === TrackEvents.PLAYLIST_END) this.onPlaylistEnd = undefined;
   }
 
-  /**
-   * Cleanup resources - call this when done using the playlist
-   */
   async dispose(): Promise<void> {
     await this.stop();
-    this.clearMonitorInterval();
     this.tracks = [];
     this.songs = [];
     this.onTrackStart = undefined;
     this.onTrackEnd = undefined;
     this.onPlaylistEnd = undefined;
-    console.log("Playlist disposed");
+    this.onPlaybackError = undefined;
   }
-  get data(){
-    const currentTime = this.player.getCurrentTime();
-    const duration = this.player.getDuration();
-    const volume = this.player.getVolume();
-    const isPlaying = this.player.isPlaying();
-    const state = this.player.getState();
-    const currentTrack = this.player.getCurrentFile();
+
+  get data() {
+    let currentTime = 0;
+    let duration = 0;
+    let volume = 0;
+    let isPlaying = false;
+    let state: NativePlaybackState = "Stopped";
+    let currentTrack: string | null = null;
+
+    try {
+      currentTime = this.player.getCurrentTime();
+      duration = this.player.getDuration();
+      volume = this.player.getVolume();
+      isPlaying = this.player.isPlaying();
+      state = String(this.player.getState()) as NativePlaybackState;
+      currentTrack = this.player.getCurrentFile();
+    } catch (error) {
+      console.error("Unable to read playback state:", error);
+    }
+
+    const safeTime = Number.isFinite(currentTime) ? Math.max(0, currentTime) : 0;
+    const safeDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
     return {
       isPlaying,
-      currentTime,
-      duration,
-      progress: currentTime / duration,
-      volume,
+      currentTime: safeTime,
+      duration: safeDuration,
+      progress: safeDuration > 0 ? Math.min(1, safeTime / safeDuration) : 0,
+      volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0,
       state,
-      currentTrack
+      currentTrack,
+    };
+  }
+
+  getCurrentCoverArtPath(): string {
+    return this.getCurrentTrackMetadata()?.coverArtPath ?? "";
+  }
+
+  private clearMonitorInterval(): void {
+    if (this.monitorInterval !== null) {
+      clearInterval(this.monitorInterval);
+      this.monitorInterval = null;
     }
   }
 
-  /**
-   * Get cover art path for current track
-   */
-  getCurrentCoverArtPath(): string {
-    if (this.currentTrackIndex >= 0 && this.currentTrackIndex < this.songs.length) {
-      const song = this.songs[this.currentTrackIndex];
-      if (song) {
-        return song.coverArtPath || song['cover-url'] || "";
-      }
+  private enqueueTransition(operation: () => Promise<void>): Promise<void> {
+    const transition = this.transitionChain.then(operation, operation);
+    this.transitionChain = transition.catch((error) => {
+      console.error("Playback transition failed:", error);
+    });
+    return transition;
+  }
+
+  private stopNativePlayerForTransition(): void {
+    if (!this.isTrackLoaded) return;
+    try {
+      this.player.stop();
+    } catch (error) {
+      console.error("Failed to stop previous track:", error);
     }
-    return "";
+    this.isTrackLoaded = false;
+  }
+
+  private notifyTrackEnd(reason: TrackEndReason): void {
+    if (!this.trackStarted || this.trackEndEmitted) return;
+
+    const track = this.tracks[this.currentTrackIndex];
+    this.trackEndEmitted = true;
+    this.trackStarted = false;
+    if (track === undefined) return;
+
+    try {
+      this.onTrackEnd?.(track, this.currentTrackIndex, reason);
+    } catch (error) {
+      console.error("Track-end listener failed:", error);
+    }
+  }
+
+  private resetPlaybackFlags(): void {
+    this.isStopping = false;
+    this.isTrackLoaded = false;
+    this.trackStarted = false;
+    this.trackEndEmitted = false;
+    this.completionHandled = false;
+  }
+
+  private resetShuffleState(): void {
+    this.shuffleHistory = [];
+    if (this.shuffle) this.resetShuffleQueue();
+    else this.shuffleQueue = [];
+  }
+
+  private resetShuffleQueue(): void {
+    this.shuffleQueue = [];
+    for (let index = 0; index < this.tracks.length; index += 1) {
+      if (index !== this.currentTrackIndex) this.shuffleQueue.push(index);
+    }
+  }
+
+  private removeFromShuffleQueue(index: number): void {
+    this.shuffleQueue = this.shuffleQueue.filter((queueIndex) => queueIndex !== index);
   }
 }

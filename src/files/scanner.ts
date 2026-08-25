@@ -1,29 +1,148 @@
 import { Glob } from "bun";
 import { AudioDecoder, getAudioMetadata, isFormatSupported } from "miniaudio_node";
 import { join, isAbsolute, resolve } from "node:path";
-import { extractCoverArt, saveCoverArtToTemp, type CoverArtData } from "./cover-art";
+import { readFile, stat } from "node:fs/promises";
+import {
+    extractCoverArt,
+    isPersistentCoverArtPath,
+    saveCoverArtToCache,
+    type CoverArtData,
+} from "./cover-art";
 
 export interface Song {
     title: string;
     artist: string;
     album: string;
     duration: number;
-    'cover-url': string;
     path: string; // file path to audio
     sampleRate: number;
     channels: number;
-    coverArtPath?: string; // Ruta temporal a la carátula
+    coverArtPath?: string;
+}
+
+type LegacySong = Partial<Song> & {
+    "cover-url"?: unknown;
+    coverArtPath?: unknown;
+};
+
+function finiteOr(value: unknown, fallback: number): number {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+/** Convert saved legacy metadata into the current storage model. */
+export function normalizeSong(value: unknown): Song | null {
+    if (typeof value !== "object" || value === null) return null;
+    const raw = value as LegacySong;
+    if (typeof raw.path !== "string" || raw.path.length === 0) return null;
+
+    const legacyCoverPath =
+        typeof raw.coverArtPath === "string"
+            ? raw.coverArtPath
+            : typeof raw["cover-url"] === "string"
+                ? raw["cover-url"]
+                : undefined;
+
+    return {
+        title: typeof raw.title === "string" ? raw.title : "Unknown Title",
+        artist: typeof raw.artist === "string" ? raw.artist : "Unknown Artist",
+        album: typeof raw.album === "string" ? raw.album : "Unknown Album",
+        duration: Math.max(0, Math.round(finiteOr(raw.duration, 0))),
+        path: raw.path,
+        sampleRate: Math.max(0, Math.round(finiteOr(raw.sampleRate, 0))),
+        channels: Math.max(0, Math.round(finiteOr(raw.channels, 0))),
+        coverArtPath: legacyCoverPath || undefined,
+    };
+}
+
+async function fileExists(filePath: string | undefined): Promise<boolean> {
+    if (!filePath) return false;
+    try {
+        return (await stat(filePath)).isFile();
+    } catch {
+        return false;
+    }
+}
+
+function mimeTypeForPath(filePath: string): string {
+    const extension = filePath.split(".").pop()?.toLowerCase();
+    return extension === "png" ? "image/png" :
+        extension === "gif" ? "image/gif" :
+        extension === "bmp" ? "image/bmp" :
+        extension === "webp" ? "image/webp" :
+        "image/jpeg";
+}
+
+/**
+ * Repair old temp paths and missing cache files from the original audio file.
+ * The returned object never persists an OS temporary path.
+ */
+export async function repairSongArtwork(song: Song): Promise<Song> {
+    if (await fileExists(song.coverArtPath) && isPersistentCoverArtPath(song.coverArtPath)) {
+        return song;
+    }
+
+    if (await fileExists(song.path)) {
+        const extracted = await extractCoverArt(song.path);
+        if (extracted) {
+            try {
+                return {
+                    ...song,
+                    coverArtPath: await saveCoverArtToCache(extracted, song.path),
+                };
+            } catch (error) {
+                console.error(`Unable to repair cover art for ${song.path}:`, error);
+            }
+        }
+    }
+
+    // If the source audio was removed, migrate a still-existing legacy image
+    // one time so the app can continue to display it from persistent storage.
+    if (await fileExists(song.coverArtPath)) {
+        try {
+            const legacyData = await readFile(song.coverArtPath!);
+            const legacyCover: CoverArtData = {
+                data: legacyData,
+                format: "legacy",
+                mimeType: mimeTypeForPath(song.coverArtPath!),
+            };
+            return {
+                ...song,
+                coverArtPath: await saveCoverArtToCache(legacyCover, song.path),
+            };
+        } catch {
+            // Treat an unreadable legacy cover as missing.
+        }
+    }
+
+    return { ...song, coverArtPath: undefined };
+}
+
+export async function repairStoredSongs(songs: unknown): Promise<{
+    songs: Song[];
+    changed: boolean;
+}> {
+    if (!Array.isArray(songs)) return { songs: [], changed: false };
+
+    const normalized = songs
+        .map(normalizeSong)
+        .filter((song): song is Song => song !== null);
+    const repaired = await Promise.all(normalized.map(repairSongArtwork));
+
+    return {
+        songs: repaired,
+        changed: JSON.stringify(repaired) !== JSON.stringify(songs),
+    };
 }
 
 export async function scanExternalFolder(externalPath: string): Promise<Song[]> {
-    // 1. Normalize the path. 
-    // If it starts with "home/...", resolve("/") prepends the root slash.
+    // 1. Normalize the path returned by the folder picker.
     const absolutePath = isAbsolute(externalPath) 
         ? externalPath 
-        : resolve("/", externalPath);
+        : resolve(externalPath);
 
     // 2. Instantiate Glob with the audio extensions
-    const glob = new Glob("**/*.{mp3,flac,m4a,wav,ogg,opus,aac}");
+    // Let the decoder decide support so uppercase extensions are included too.
+    const glob = new Glob("**/*");
     const songs: Song[] = [];
 
     try {
@@ -39,6 +158,8 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
             const fullPath = join(absolutePath, file);
             
             try {
+                if (!isAudioFileSupported(fullPath)) continue;
+
                 // Use the library's AudioDecoder to get accurate audio properties
                 const decoder = new AudioDecoder(fullPath);
                 
@@ -55,25 +176,25 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
                 const album = metadata.album || extractAlbum(fileName);
 
                 // Extraer carátula usando music-metadata
+                let coverArtPath: string | undefined;
                 const coverArt = await extractCoverArt(fullPath);
-                let coverArtPath = "";
-                
                 if (coverArt) {
-                    // Generar ID único para la canción
-                    const songId = Buffer.from(fullPath).toString("base64").replace(/[^a-zA-Z0-9]/g, "").substring(0, 20);
-                    coverArtPath = await saveCoverArtToTemp(coverArt, songId);
+                    try {
+                        coverArtPath = await saveCoverArtToCache(coverArt, fullPath);
+                    } catch (coverError) {
+                        console.error(`Unable to cache cover art for ${fullPath}:`, coverError);
+                    }
                 }
 
                 songs.push({
                     title,
                     artist,
                     album,
-                    duration: Math.round(duration),
-                    'cover-url': coverArtPath, // Usar la ruta temporal como cover-url
+                    duration: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : 0,
                     path: fullPath,
-                    sampleRate: decoder.getSampleRate(),
-                    channels: decoder.getChannels(),
-                    coverArtPath: coverArtPath || undefined
+                    sampleRate: Number.isFinite(decoder.getSampleRate()) ? Math.max(0, Math.round(decoder.getSampleRate())) : 0,
+                    channels: Number.isFinite(decoder.getChannels()) ? Math.max(0, Math.round(decoder.getChannels())) : 0,
+                    coverArtPath,
                 });
             } catch (err) {
                 // Skip files that aren't valid audio or are corrupted
@@ -92,30 +213,32 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
  */
 export async function scanSingleFile(filePath: string): Promise<Song | null> {
     try {
-        const decoder = new AudioDecoder(filePath);
-        const metadata = getAudioMetadata(filePath);
+        const absolutePath = isAbsolute(filePath) ? filePath : resolve(filePath);
+        const decoder = new AudioDecoder(absolutePath);
+        const metadata = getAudioMetadata(absolutePath);
         
-        const fileName = filePath.split("/").pop()?.replace(/\.[^/.]+$/, "") || "";
+        const fileName = absolutePath.split(/[\\/]/).pop()?.replace(/\.[^/.]+$/, "") || "";
         
         // Extraer carátula
-        const coverArt = await extractCoverArt(filePath);
-        let coverArtPath = "";
-        
+        let coverArtPath: string | undefined;
+        const coverArt = await extractCoverArt(absolutePath);
         if (coverArt) {
-            const songId = Buffer.from(filePath).toString("base64").replace(/[^a-zA-Z0-9]/g, "").substring(0, 20);
-            coverArtPath = await saveCoverArtToTemp(coverArt, songId);
+            try {
+                coverArtPath = await saveCoverArtToCache(coverArt, absolutePath);
+            } catch (coverError) {
+                console.error(`Unable to cache cover art for ${absolutePath}:`, coverError);
+            }
         }
         
         return {
             title: metadata.title || formatTitle(fileName),
             artist: metadata.artist || "Unknown",
             album: metadata.album || "Unknown",
-            duration: Math.round(decoder.getDuration()),
-            'cover-url': coverArtPath,
-            path: filePath,
-            sampleRate: decoder.getSampleRate(),
-            channels: decoder.getChannels(),
-            coverArtPath: coverArtPath || undefined
+            duration: Number.isFinite(decoder.getDuration()) ? Math.max(0, Math.round(decoder.getDuration())) : 0,
+            path: absolutePath,
+            sampleRate: Number.isFinite(decoder.getSampleRate()) ? Math.max(0, Math.round(decoder.getSampleRate())) : 0,
+            channels: Number.isFinite(decoder.getChannels()) ? Math.max(0, Math.round(decoder.getChannels())) : 0,
+            coverArtPath
         };
     } catch (err) {
         console.error(`Failed to scan file: ${filePath}`, err);

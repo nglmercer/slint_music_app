@@ -1,98 +1,76 @@
-// slint-image.ts - Helper para cargar imágenes en Slint desde archivos o buffers
-import { private_api } from "slint-ui";
-import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+// slint-image.ts - Runtime image helpers for Slint.
+import type { ImageData } from "slint-ui";
+import { stat } from "node:fs/promises";
 
-const { SlintImageData } = private_api;
+/** A valid empty Slint image used whenever artwork is unavailable. */
+export const EMPTY_IMAGE: ImageData = {
+  width: 0,
+  height: 0,
+  data: new Uint8Array(0),
+};
 
-/**
- * Carga una imagen desde un archivo y la convierte a SlintImageData
- * usando sharp para decodificar a RGBA raw
- */
-export async function loadImageFromFile(
-  filePath: string,
-): Promise<InstanceType<typeof SlintImageData> | null> {
-  if (!filePath || !existsSync(filePath)) {
-    return null;
-  }
-
+async function decodeImage(input: string | Buffer): Promise<ImageData | null> {
   try {
-    // Importar sharp dinámicamente
     const sharp = (await import("sharp")).default;
+    const { data, info } = await sharp(input)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
 
-    // Leer y decodificar la imagen a RGBA raw
-    const image = sharp(filePath);
-    const metadata = await image.metadata();
-
-    if (!metadata.width || !metadata.height) {
-      console.warn(`Image has no dimensions: ${filePath}`);
+    if (
+      !Number.isInteger(info.width) ||
+      !Number.isInteger(info.height) ||
+      info.width <= 0 ||
+      info.height <= 0 ||
+      data.length !== info.width * info.height * 4
+    ) {
       return null;
     }
 
-    // Convertir a RGBA raw
-    const rawBuffer = await image
-      .ensureAlpha() // Asegurar canal alpha
-      .raw()
-      .toBuffer();
-
-    // Crear SlintImageData con las dimensiones
-    const slintImage = new SlintImageData(metadata.width, metadata.height);
-    const imageData = slintImage.data;
-
-    // Copiar los datos RGBA al buffer de SlintImageData
-    rawBuffer.copy(imageData);
-
-    console.log(
-      `✅ Image loaded: ${metadata.width}x${metadata.height} from ${filePath}`,
-    );
-    return slintImage;
+    return {
+      width: info.width,
+      height: info.height,
+      data: new Uint8Array(data),
+    };
   } catch (error) {
-    console.error(`Error loading image from ${filePath}:`, error);
+    console.error("Error decoding image:", error);
     return null;
   }
 }
 
-/**
- * Carga una imagen desde un Buffer en memoria
- */
+export async function loadImageFromFile(
+  filePath: string,
+): Promise<ImageData | null> {
+  if (!filePath) {
+    return null;
+  }
+
+  try {
+    const fileStats = await stat(filePath);
+    if (!fileStats.isFile()) {
+      return null;
+    }
+  } catch (error) {
+    return null;
+  }
+
+  const image = await decodeImage(filePath);
+  if (!image) {
+    console.warn(`Unable to decode image: ${filePath}`);
+  }
+  return image;
+}
+
 export async function loadImageFromBuffer(
-  buffer: Buffer,
-): Promise<InstanceType<typeof SlintImageData> | null> {
+  buffer: Buffer | Uint8Array,
+): Promise<ImageData | null> {
   if (!buffer || buffer.length === 0) {
     return null;
   }
 
-  try {
-    const sharp = (await import("sharp")).default;
-
-    const image = sharp(buffer);
-    const metadata = await image.metadata();
-
-    if (!metadata.width || !metadata.height) {
-      console.warn("Buffer image has no dimensions");
-      return null;
-    }
-
-    const rawBuffer = await image.ensureAlpha().raw().toBuffer();
-
-    const slintImage = new SlintImageData(metadata.width, metadata.height);
-    const imageData = slintImage.data;
-
-    rawBuffer.copy(imageData);
-
-    console.log(
-      `✅ Image loaded from buffer: ${metadata.width}x${metadata.height}`,
-    );
-    return slintImage;
-  } catch (error) {
-    console.error("Error loading image from buffer:", error);
-    return null;
-  }
+  return decodeImage(Buffer.from(buffer));
 }
 
-/**
- * Crea una imagen placeholder de color sólido
- */
 export function createPlaceholderImage(
   width: number,
   height: number,
@@ -100,11 +78,8 @@ export function createPlaceholderImage(
   g: number,
   b: number,
   a: number = 255,
-): InstanceType<typeof SlintImageData> {
-  const slintImage = new SlintImageData(width, height);
-  const data = slintImage.data;
-
-  // Llenar con el color especificado (RGBA)
+): ImageData {
+  const data = new Uint8Array(Math.max(0, width * height * 4));
   for (let i = 0; i < data.length; i += 4) {
     data[i] = r;
     data[i + 1] = g;
@@ -112,7 +87,5 @@ export function createPlaceholderImage(
     data[i + 3] = a;
   }
 
-  return slintImage;
+  return { width, height, data };
 }
-
-export { SlintImageData };

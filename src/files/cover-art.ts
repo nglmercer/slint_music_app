@@ -1,7 +1,12 @@
-// cover-art.ts - Módulo para extraer y procesar carátulas de audio
+// cover-art.ts - Extract and persist embedded album artwork.
 import * as mm from "music-metadata";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
+import type { ImageData } from "slint-ui";
+import { loadImageFromBuffer } from "../utils/slint-image";
+
+export const COVER_ART_CACHE_DIR = resolve(process.cwd(), "data", "covers");
 
 export interface CoverArtData {
     data: Buffer;
@@ -52,28 +57,12 @@ function getMimeType(format?: string): string {
 }
 
 /**
- * Convierte la carátula a un buffer RGBA para Slint
- * Slint puede cargar imágenes desde buffers de memoria
+ * Decode embedded artwork into Slint's supported runtime image shape.
  */
-export function coverArtToImageData(coverArt: CoverArtData): {
-    width: number;
-    height: number;
-    data: Uint8Array;
-    mimeType: string;
-} | null {
-    try {
-        // Para Slint, podemos pasar directamente el buffer como data URL
-        // o crear un archivo temporal
-        return {
-            width: 0, // Se determinará al cargar
-            height: 0,
-            data: new Uint8Array(coverArt.data),
-            mimeType: coverArt.mimeType
-        };
-    } catch (error) {
-        console.error("Error converting cover art to image data:", error);
-        return null;
-    }
+export async function coverArtToImageData(
+    coverArt: CoverArtData,
+): Promise<ImageData | null> {
+    return loadImageFromBuffer(coverArt.data);
 }
 
 /**
@@ -85,31 +74,35 @@ export function coverArtToDataURL(coverArt: CoverArtData): string {
 }
 
 /**
- * Guarda la carátula como archivo temporal y retorna la ruta
+ * Save artwork in the application's persistent data directory.
+ *
+ * The cache key is hashed so paths cannot escape the cache directory and the
+ * resulting file remains valid across process restarts and OS temp cleanup.
  */
-export async function saveCoverArtToTemp(coverArt: CoverArtData, songId: string): Promise<string> {
-    const os = await import("node:os");
-    const path = await import("node:path");
-    const fs = await import("node:fs/promises");
-    
-    const tempDir = path.join(os.tmpdir(), "musicapp-covers");
-    
-    // Crear directorio si no existe
-    try {
-        await fs.mkdir(tempDir, { recursive: true });
-    } catch (e) {
-        // Ignorar si ya existe
-    }
-    
+export async function saveCoverArtToCache(
+    coverArt: CoverArtData,
+    cacheKey: string,
+): Promise<string> {
+    await mkdir(COVER_ART_CACHE_DIR, { recursive: true });
+
     const extension = coverArt.mimeType === "image/png" ? "png" :
                       coverArt.mimeType === "image/gif" ? "gif" :
                       coverArt.mimeType === "image/bmp" ? "bmp" :
                       coverArt.mimeType === "image/webp" ? "webp" : "jpg";
-    
-    const filePath = path.join(tempDir, `${songId}.${extension}`);
-    await fs.writeFile(filePath, coverArt.data);
-    
+
+    const fileName = createHash("sha256")
+        .update(cacheKey)
+        .update(coverArt.data)
+        .digest("hex");
+    const filePath = join(COVER_ART_CACHE_DIR, `${fileName}.${extension}`);
+    await writeFile(filePath, coverArt.data);
     return filePath;
+}
+
+export function isPersistentCoverArtPath(filePath: string | undefined): boolean {
+    if (!filePath) return false;
+    const relativePath = relative(COVER_ART_CACHE_DIR, resolve(filePath));
+    return relativePath !== "" && !relativePath.startsWith("..") && !relativePath.includes(":" );
 }
 
 /**
@@ -164,28 +157,26 @@ export async function extractMetadataWithCover(filePath: string): Promise<{
 }
 
 /**
- * Limpia las carátulas temporales antiguas
+ * Remove cache files that are no longer referenced by stored songs.
+ * This intentionally operates only inside the persistent cache directory.
  */
-export async function cleanupTempCovers(maxAgeMs: number = 24 * 60 * 60 * 1000): Promise<void> {
+export async function cleanupCoverArtCache(referencedPaths: Iterable<string>): Promise<void> {
     try {
-        const os = await import("node:os");
-        const path = await import("node:path");
-        const fs = await import("node:fs/promises");
-        
-        const tempDir = path.join(os.tmpdir(), "musicapp-covers");
-        
-        const files = await fs.readdir(tempDir);
-        const now = Date.now();
-        
+        const { readdir, unlink } = await import("node:fs/promises");
+        const files = await readdir(COVER_ART_CACHE_DIR);
+        const referenced = new Set(
+            [...referencedPaths]
+                .filter((filePath) => isPersistentCoverArtPath(filePath))
+                .map((filePath) => resolve(filePath)),
+        );
+
         for (const file of files) {
-            const filePath = path.join(tempDir, file);
-            const stats = await fs.stat(filePath);
-            
-            if (now - stats.mtimeMs > maxAgeMs) {
-                await fs.unlink(filePath);
+            const filePath = join(COVER_ART_CACHE_DIR, file);
+            if (!referenced.has(resolve(filePath))) {
+                await unlink(filePath);
             }
         }
     } catch (error) {
-        // Ignorar errores de limpieza
+        // A missing cache is normal on first launch; never fail startup for it.
     }
 }

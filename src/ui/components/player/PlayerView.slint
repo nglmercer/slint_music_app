@@ -62,6 +62,7 @@ export component PlayerView {
             is-playing: PlayerState.is-playing;
             is-shuffle: PlayerState.is-shuffle;
             is-repeat: PlayerState.is-repeat;
+            is-repeat-all: PlayerState.is-repeat-all;
             
             play-pause => { PlayerState.toggle-play(); }
             next => { PlayerState.next-track(); }

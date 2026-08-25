@@ -1,8 +1,14 @@
 {
   "name": "musicapp",
-  "module": "index.ts",
+  "module": "src/index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },
@@ -10,9 +16,9 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "miniaudio_node": "^1.5.1",
-    "music-metadata": "^11.11.0",
-    "sharp": "^0.34.5",
-    "slint-ui": "^1.14.1"
+    "miniaudio_node": "^1.6.3",
+    "music-metadata": "^11.15.0",
+    "sharp": "^0.35.3",
+    "slint-ui": "^1.17.1"
   }
 }

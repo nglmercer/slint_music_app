@@ -1,406 +1,568 @@
 import * as slint from "slint-ui";
-import type { SlintModule } from "./types/type";
+import type { ImageData } from "slint-ui";
+import type { SlintModule, PlayerStateGlobal, SlintSong } from "./types/type";
 import { selectFolder } from "./rfd/main";
-import { scanExternalFolder, type Song } from "./files/scanner";
+import {
+  repairStoredSongs,
+  scanExternalFolder,
+  type Song,
+} from "./files/scanner";
+import { cleanupCoverArtCache } from "./files/cover-art";
 import { storage } from "./files/storage";
 import { PlaylistManager } from "./audio/playlist";
-import { STORAGE_KEYS, UI_PATHS, PLAYBACK_DEFAULTS, TrackEndReason, TrackEvents } from "./audio/const";
-import { loadImageFromFile, SlintImageData } from "./utils/slint-image";
+import {
+  PLAYBACK_DEFAULTS,
+  STORAGE_KEYS,
+  TrackEndReason,
+  TrackEvents,
+  UI_PATHS,
+} from "./audio/const";
+import {
+  DEFAULT_PERSISTED_PLAYER_STATE,
+  normalizePersistedPlayerState,
+  type PersistedPlayerState,
+  type RepeatMode,
+} from "./audio/state";
+import { EMPTY_IMAGE, loadImageFromFile } from "./utils/slint-image";
 
-// Player state interface for persistence
-interface PlayerStateData {
-    current_index: number;
-    progress: number;
-    current_time: number;
-    volume: number;
-    is_muted: boolean;
-    is_shuffle: boolean;
-    is_repeat: boolean;
-    last_played_at: string;
+const playlist = new PlaylistManager({
+  volume: DEFAULT_PERSISTED_PLAYER_STATE.volume,
+  autoPlay: false,
+});
+
+let currentUiSongs: SlintSong[] = [];
+let coverImageRequestId = 0;
+let playlistImageRequestId = 0;
+let queuedSave: Promise<void> = Promise.resolve();
+let pendingRestore: { index: number; time: number } | null = null;
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.min(maximum, Math.max(minimum, value));
 }
 
-interface PlayerStateCallbacks {
-    toggle_play: () => Promise<void>;
-    play: () => Promise<void>;
-    pause: () => void;
-    next_track: () => Promise<void>;
-    previous_track: () => Promise<void>;
-    add_song: () => Promise<void>;
-    select_track: (index: number) => Promise<void>;
-    set_volume: (volume: number) => void;
-    toggle_mute: () => void;
-    toggle_shuffle: () => void;
-    toggle_repeat: () => void;
-    seek: (position: number) => Promise<void>;
+function safeIndex(index: number, length: number): number {
+  if (length <= 0 || !Number.isFinite(index)) return 0;
+  return clamp(Math.floor(index), 0, length - 1);
 }
 
-interface PlayerState extends Omit<PlayerStateData, "last_played_at">, PlayerStateCallbacks {
-    current_title: string;
-    current_artist: string;
-    current_album: string;
-    current_duration: number;
-    is_playing: boolean;
-    playlist: Song[];
-    current_cover_image: InstanceType<typeof SlintImageData> | null; // Imagen de carátula cargada
+function safeNumber(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? value : fallback;
 }
 
-// Initialize audio player
-const playlist = new PlaylistManager({ volume: 0.7 });
+function repeatModeFromState(state: PlayerStateGlobal): RepeatMode {
+  if (state.is_repeat_all) return "all";
+  if (state.is_repeat) return "one";
+  return "off";
+}
+
+function setRepeatState(state: PlayerStateGlobal, repeatMode: RepeatMode): void {
+  state.is_repeat = repeatMode === "one";
+  state.is_repeat_all = repeatMode === "all";
+}
+
+function updateTrackState(
+  state: PlayerStateGlobal,
+  index: number,
+  restoreProgress = false,
+): void {
+  const normalizedIndex = safeIndex(index, playlist.songs.length);
+  const song = playlist.getTrackMetadata(normalizedIndex);
+  state.current_index = normalizedIndex;
+
+  if (song) {
+    state.current_title = song.title;
+    state.current_artist = song.artist;
+    state.current_album = song.album;
+    state.current_duration = Math.max(0, Math.round(safeNumber(song.duration)));
+  } else {
+    state.current_title = "";
+    state.current_artist = "";
+    state.current_album = "";
+    state.current_duration = 0;
+  }
+
+  if (!restoreProgress) {
+    state.progress = 0;
+    state.current_time = 0;
+    return;
+  }
+
+  const duration = state.current_duration;
+  state.current_time = clamp(
+    Math.round(Math.max(0, safeNumber(state.current_time))),
+    0,
+    duration > 0 ? duration : Number.MAX_SAFE_INTEGER,
+  );
+  state.progress = duration > 0 ? clamp(state.current_time / duration, 0, 1) : 0;
+}
+
+const imageCache = new Map<string, Promise<ImageData | null>>();
+
+function cachedImage(filePath: string): Promise<ImageData | null> {
+  const existing = imageCache.get(filePath);
+  if (existing) return existing;
+
+  const promise = loadImageFromFile(filePath).catch((error) => {
+    console.error(`Unable to load cover image ${filePath}:`, error);
+    return null;
+  });
+  imageCache.set(filePath, promise);
+  return promise;
+}
+
+function invalidateCurrentCoverImage(state: PlayerStateGlobal): number {
+  coverImageRequestId += 1;
+  state.current_cover_image = EMPTY_IMAGE;
+  return coverImageRequestId;
+}
 
 /**
- * Update track info in state (sync version, image loading is async)
+ * Clear first, then apply only the newest request. A slow decode from an old
+ * track can therefore never restore stale artwork over a newly selected song.
  */
-function updateTrackState(state: PlayerState, index: number, restoreProgress: boolean = false): void {
-    const song = playlist.songs[index];
-    state.current_index = index;
-    
-    if (song) {
-        state.current_title = song.title;
-        state.current_artist = song.artist;
-        state.current_album = song.album;
-        state.current_duration = song.duration;
-    } else {
-        state.current_title = "";
-        state.current_artist = "";
-        state.current_album = "";
-        state.current_duration = 0;
+async function updateCoverImage(
+  state: PlayerStateGlobal,
+  index = playlist.getCurrentIndex(),
+): Promise<void> {
+  const requestId = invalidateCurrentCoverImage(state);
+
+  const song = playlist.getTrackMetadata(index);
+  const coverPath = song?.coverArtPath;
+  if (!song || !coverPath) return;
+
+  const image = await cachedImage(coverPath);
+  if (
+    requestId !== coverImageRequestId ||
+    playlist.getCurrentIndex() !== index ||
+    state.current_index !== index
+  ) {
+    return;
+  }
+
+  state.current_cover_image = image ?? EMPTY_IMAGE;
+}
+
+async function toSlintSong(song: Song, index: number): Promise<SlintSong> {
+  const image = song.coverArtPath ? await cachedImage(song.coverArtPath) : null;
+  return {
+    index,
+    title: song.title,
+    artist: song.artist,
+    album: song.album,
+    duration: Math.max(0, Math.round(safeNumber(song.duration))),
+    cover_image: image ?? EMPTY_IMAGE,
+  };
+}
+
+async function refreshPlaylistState(state: PlayerStateGlobal): Promise<void> {
+  const requestId = ++playlistImageRequestId;
+  const songs = playlist.songs;
+  const uiSongs = await Promise.all(
+    songs.map((song, index) => toSlintSong(song, index)),
+  );
+  if (requestId !== playlistImageRequestId) return;
+
+  currentUiSongs = uiSongs;
+  state.playlist = uiSongs;
+  updateSearchResults(state);
+}
+
+function updateSearchResults(state: PlayerStateGlobal): void {
+  const query = state.media_query.trim().toLocaleLowerCase();
+  if (!query) {
+    state.search_results = [];
+    return;
+  }
+
+  state.search_results = currentUiSongs.filter((song) =>
+    [song.title, song.artist, song.album].some((field) =>
+      field.toLocaleLowerCase().includes(query),
+    ),
+  );
+}
+
+async function loadOrRepairMusic(): Promise<void> {
+  const savedSongs = await storage.get<unknown>(STORAGE_KEYS.SONGS);
+  const repaired = await repairStoredSongs(savedSongs);
+  await playlist.loadSongs(repaired.songs);
+
+  if (Array.isArray(savedSongs) && repaired.changed) {
+    await storage.set(STORAGE_KEYS.SONGS, repaired.songs);
+  }
+
+  await cleanupCoverArtCache(
+    repaired.songs.flatMap((song) => song.coverArtPath ? [song.coverArtPath] : []),
+  );
+}
+
+function persistedStateFromUi(state: PlayerStateGlobal): PersistedPlayerState {
+  const currentIndex = safeIndex(state.current_index, playlist.songs.length);
+  const currentTime = Math.max(0, Math.round(safeNumber(state.current_time)));
+  const volume = clamp(safeNumber(state.volume, DEFAULT_PERSISTED_PLAYER_STATE.volume), 0, 1);
+
+  return {
+    version: DEFAULT_PERSISTED_PLAYER_STATE.version,
+    currentIndex,
+    currentTime,
+    volume,
+    isMuted: Boolean(state.is_muted),
+    shuffle: Boolean(state.is_shuffle),
+    repeatMode: repeatModeFromState(state),
+    timestamp: Date.now(),
+  };
+}
+
+function savePlayerState(state: PlayerStateGlobal): Promise<void> {
+  const snapshot = persistedStateFromUi(state);
+  queuedSave = queuedSave
+    .catch((error) => {
+      console.error("Previous player-state save failed:", error);
+    })
+    .then(() => storage.set(STORAGE_KEYS.PLAYER_STATE, snapshot));
+  return queuedSave;
+}
+
+async function loadPlayerState(
+  state: PlayerStateGlobal,
+): Promise<PersistedPlayerState | null> {
+  const raw = await storage.get<unknown>(STORAGE_KEYS.PLAYER_STATE);
+  if (raw === null) return null;
+
+  const restored = normalizePersistedPlayerState(raw, playlist.songs.length);
+  state.current_index = restored.currentIndex;
+  state.current_time = restored.currentTime;
+  state.volume = restored.volume;
+  state.is_muted = restored.isMuted;
+  state.is_shuffle = restored.shuffle;
+  setRepeatState(state, restored.repeatMode);
+
+  playlist.setIndex(restored.currentIndex);
+  playlist.setShuffle(restored.shuffle);
+  playlist.setRepeatMode(restored.repeatMode);
+  updateTrackState(state, restored.currentIndex, true);
+  return restored;
+}
+
+async function startPlayback(state: PlayerStateGlobal): Promise<void> {
+  if (playlist.getTotalTracks() === 0) {
+    state.is_playing = false;
+    return;
+  }
+
+  try {
+    const restoreTime = playlist.hasLoadedTrack() ? undefined : state.current_time;
+    pendingRestore = restoreTime === undefined
+      ? null
+      : { index: playlist.getCurrentIndex(), time: Math.max(0, restoreTime) };
+    await playlist.resume(restoreTime);
+    pendingRestore = null;
+    state.is_playing = playlist.isPlaying();
+  } catch (error) {
+    pendingRestore = null;
+    state.is_playing = false;
+    console.error("Unable to start playback:", error);
+  }
+}
+
+async function clearPlaylist(state: PlayerStateGlobal): Promise<void> {
+  playlistImageRequestId += 1;
+  invalidateCurrentCoverImage(state);
+  await playlist.stop();
+  await playlist.loadSongs([]);
+  currentUiSongs = [];
+  state.playlist = [];
+  state.search_results = [];
+  state.current_index = 0;
+  state.current_title = "";
+  state.current_artist = "";
+  state.current_album = "";
+  state.current_duration = 0;
+  state.current_time = 0;
+  state.progress = 0;
+  state.is_playing = false;
+  await storage.set(STORAGE_KEYS.SONGS, []);
+  await savePlayerState(state);
+}
+
+function setupPlaylistListeners(state: PlayerStateGlobal): void {
+  playlist.on(TrackEvents.TRACK_START, (_track, index) => {
+    const restoreTime = pendingRestore?.index === index ? pendingRestore.time : null;
+    updateTrackState(state, index, restoreTime !== null);
+    if (restoreTime !== null) {
+      state.current_time = Math.min(restoreTime, state.current_duration);
+      state.progress = state.current_duration > 0
+        ? clamp(state.current_time / state.current_duration, 0, 1)
+        : 0;
     }
-    
-    // Only reset progress if not restoring from saved state
-    if (!restoreProgress) {
-        state.progress = 0.0;
-        state.current_time = 0;
+    state.is_playing = true;
+    void updateCoverImage(state, index);
+    void savePlayerState(state);
+  });
+
+  playlist.on(TrackEvents.TRACK_END, (_track, index, reason) => {
+    if (reason === TrackEndReason.COMPLETED && state.current_index === index) {
+      state.progress = 0;
+      state.current_time = 0;
     }
+    if (reason === TrackEndReason.STOPPED) state.is_playing = false;
+  });
+
+  playlist.on(TrackEvents.PLAYLIST_END, () => {
+    state.is_playing = false;
+    state.progress = 0;
+    state.current_time = 0;
+    void savePlayerState(state);
+  });
+
+  playlist.onPlaybackError = (_track, index) => {
+    updateTrackState(state, index);
+    invalidateCurrentCoverImage(state);
+    state.is_playing = false;
+    void savePlayerState(state);
+  };
 }
 
-/**
- * Load and update cover image for current track
- */
-async function updateCoverImage(state: PlayerState): Promise<void> {
-    const coverPath = playlist.getCurrentCoverArtPath();
-    
-    if (coverPath) {
-        console.log(`🖼️ Loading cover art: ${coverPath}`);
-        const image = await loadImageFromFile(coverPath);
-        if (image) {
-            state.current_cover_image = image;
-            console.log(`✅ Cover art loaded successfully`);
-        } else {
-            console.warn(`⚠️ Failed to load cover art from: ${coverPath}`);
-        }
-    } else {
-        console.log(`🖼️ No cover art available for track`);
-    }
-}
-
-/**
- * Save player state to storage
- */
-async function savePlayerState(state: PlayerState): Promise<void> {
-    const data: PlayerStateData = {
-        current_index: state.current_index,
-        progress: state.progress,
-        current_time: state.current_time,
-        volume: state.volume,
-        is_muted: state.is_muted,
-        is_shuffle: state.is_shuffle,
-        is_repeat: state.is_repeat,
-        last_played_at: new Date().toISOString()
-    };
-    await storage.set(STORAGE_KEYS.PLAYER_STATE, data);
-}
-
-/**
- * Load player state from storage
- */
-async function loadPlayerState(state: PlayerState): Promise<PlayerStateData | null> {
-    const data = await storage.get<PlayerStateData>(STORAGE_KEYS.PLAYER_STATE);
-    if (!data) return null;
-    
-    state.current_index = data.current_index ?? 0;
-    state.progress = data.progress ?? 0.0;
-    state.current_time = data.current_time ?? 0;
-    state.volume = data.volume ?? 0.7;
-    state.is_muted = data.is_muted ?? false;
-    state.is_shuffle = data.is_shuffle ?? false;
-    state.is_repeat = data.is_repeat ?? false;
-    
-    updateTrackState(state, state.current_index, true);
-    console.log("Player state loaded", data);
-    
-    return data;
-}
-
-/**
- * Load songs from storage or scan music
- */
-async function loadOrScanMusic(): Promise<void> {
-    const savedSongs = await storage.get<Song[]>(STORAGE_KEYS.SONGS);
-    if (savedSongs && savedSongs.length > 0) {
-        await playlist.loadSongs(savedSongs);
-    }
-}
-
-/**
- * Convert Song path to audio track path
- */
-function getTrackPath(song: Song): string {
-    return song.path || "";
-}
-
-/**
- * Play a track by index
- */
-async function playTrack(state: PlayerState, index: number, restoreProgress: boolean = false): Promise<void> {
-    if (index < 0 || index >= playlist.songs.length) return;
-
-    updateTrackState(state, index, restoreProgress);
-    
-    // Cargar la carátula asíncronamente
-    await updateCoverImage(state);
-
-    // Always prepare and play the track, regardless of is_playing state
-    const song = playlist.songs[index];
-    if (song) {
-        const trackPath = getTrackPath(song);
-        if (trackPath) {
-            playlist.setIndex(index);
-            // Pass the saved time if we're restoring progress
-            const seekToSeconds = restoreProgress ? state.current_time : undefined;
-            await playlist.playCurrentTrack(seekToSeconds);
-        }
-    }
-    await savePlayerState(state);
-}
-
-/**
- * Navigate to next track
- */
-async function navigateTrack(state: PlayerState, direction: 'next' | 'previous'): Promise<void> {
-    const method = direction === 'next' ? playlist.nextTrack.bind(playlist) : playlist.previousTrack.bind(playlist);
-    await method();
-    
-    const newIndex = playlist.getCurrentIndex();
-    updateTrackState(state, newIndex);
-    
-    // Play if it was playing before (use actual player state)
-    if (playlist.data.isPlaying) {
-        await playlist.playCurrentTrack();
-    }
-    await savePlayerState(state);
-}
-
-/**
- * Setup playlist event listeners
- */
-function setupPlaylistListeners(state: PlayerState): void {
-    playlist.on(TrackEvents.TRACK_START, (track, index) => {
-        console.log(`🎵 Started playing track ${index + 1}`);
-        
-        // Update track info (is_playing is updated by progress interval from playlist.data)
-        updateTrackState(state, index);
-        
-        // Cargar la carátula asíncronamente cuando cambia la canción
-        updateCoverImage(state).catch(err => console.error("Error loading cover:", err));
-    });
-    
-    playlist.on(TrackEvents.TRACK_END, (track, index, reason) => {
-        console.log(`Track ${index + 1} ended: ${reason}`);
-        if (reason === TrackEndReason.COMPLETED) {
-            state.progress = 0.0;
-            state.current_time = 0;
-        }
-        // If playlist ended, update UI
-        if (reason === TrackEndReason.COMPLETED && index >= playlist.songs.length - 1) {
-            state.is_playing = false;
-        }
-    });
-    
-    playlist.on(TrackEvents.PLAYLIST_END, () => {
-        console.log("Playlist ended");
-        state.is_playing = false;
-        state.progress = 0.0;
-        state.current_time = 0;
-    });
-}
-
-/**
- * Setup progress update interval
- */
-function setupProgressInterval(state: PlayerState): ReturnType<typeof setInterval> {
-    return setInterval(() => {
-        // Use playlist.data for accurate playback state
-        const playerData = playlist.data;
-        if (playerData && playerData.duration > 0) {
-            state.is_playing = playerData.isPlaying;
-            state.progress = playerData.progress;
-            state.current_time = Math.round(playerData.currentTime);
-            state.volume = playerData.volume;
-        }
-    }, PLAYBACK_DEFAULTS.PROGRESS_INTERVAL_MS);
-}
-
-/**
- * Setup state callbacks
- */
-function setupCallbacks(state: PlayerState): void {
-    // Toggle play/pause
-    state.toggle_play = async () => {            
-        state.is_playing = !state.is_playing;
-        console.log({ is_playing: state.is_playing });
-        
-        if (state.is_playing) {
-            await playlist.playCurrentTrack();
-        } else {
-            playlist.pause();
-        }
-    };
-    
-    // Play callback
-    state.play = async () => {
-        state.is_playing = true;
-        await playlist.resume();
-    };
-    
-    // Pause callback
-    state.pause = () => {
-        state.is_playing = false;
-        playlist.pause();
-    };
-    
-    // Next track
-    state.next_track = async () => {
-        await navigateTrack(state, 'next');
-    };
-    
-    // Previous track
-    state.previous_track = async () => {
-        await navigateTrack(state, 'previous');
-    };
-    
-    // Set playlist
-    state.playlist = playlist.songs;
-    
-    // Add songs callback
-    state.add_song = async () => {
-        try {
-            const data = await selectFolder();
-            if (!data) return;
-            
-            const newSongs = await scanExternalFolder(data.path());
-            playlist.songs = [...playlist.songs, ...newSongs];
-            state.playlist = playlist.songs;
-            await storage.set(STORAGE_KEYS.SONGS, playlist.songs);
-            
-            // Load new tracks into playlist
-            const newTrackPaths = newSongs.map(s => s.path).filter((p): p is string => !!p);
-            for (const path of newTrackPaths) {
-                await playlist.addTrack(path);
-            }
-            
-            console.log('add_to_playlist', data.name(), data.path());
-            await savePlayerState(state);
-        } catch (e) {
-            console.error({ e });
-        }
-    };
-    
-    // Select track callback
-    state.select_track = async (index: number) => {
-        await playTrack(state, index);
-    };
-    
-    // Set volume callback
-    state.set_volume = (volume: number) => {
-        state.volume = volume;
-        playlist.setVolume(volume);
-        savePlayerState(state);
-    };
-    
-    // Toggle mute callback
-    state.toggle_mute = () => {
-        state.is_muted = !state.is_muted;
-        playlist.setVolume(state.is_muted ? 0 : state.volume);
-        savePlayerState(state);
-    };
-    
-    // Toggle shuffle callback
-    state.toggle_shuffle = () => {
-        state.is_shuffle = !state.is_shuffle;
-        savePlayerState(state);
-    };
-    
-    // Toggle repeat callback
-    state.toggle_repeat = () => {
-        state.is_repeat = !state.is_repeat;
-        playlist.setLoop(state.is_repeat);
-        savePlayerState(state);
-    };
-    
-    // Implement seek callback
-    state.seek = async (position: number) => {
-        const duration = playlist.getDuration() || state.current_duration;
-        state.progress = position;
-        state.current_time = Math.round(position * duration);
-        await savePlayerState(state);
-        await playlist.seek(position);
-    };
-}
-
-async function main() {
-    await loadOrScanMusic();
-    
+function setupProgressInterval(state: PlayerStateGlobal): ReturnType<typeof setInterval> {
+  let lastPersistedAt = 0;
+  return setInterval(() => {
     try {
-        const ui = (await slint.loadFile(UI_PATHS.MAIN_WINDOW)) as unknown as SlintModule;
-        const window = new ui.MainWindow();
-        const state = window.PlayerState as unknown as PlayerState;
-        
-        // Initialize state properties
-        state.is_playing = false;
-        state.is_shuffle = false;
-        state.is_repeat = false;
-        state.current_title = "";
-        state.current_artist = "";
-        state.current_album = "";
-        state.current_duration = 0;
-        // current_cover_image se inicializa a null/undefined por defecto
-        
-        // Setup event listeners
-        setupPlaylistListeners(state);
-        
-        // Setup callbacks
-        setupCallbacks(state);
-        
-        // Apply saved volume
-        playlist.setVolume(state.is_muted ? 0 : state.volume);
-        
-        // Load saved player state
-        const hasSavedState = await loadPlayerState(state);
-        if (hasSavedState) {
-            // Restore saved progress/time into the playlist manager
-            await playlist.loadState(storage, STORAGE_KEYS.PLAYER_STATE);
-        }
+      const playerData = playlist.data;
+      const duration = playerData.duration;
+      const currentTime = Math.max(0, Math.round(playerData.currentTime));
 
-        // Start progress interval
-        const progressInterval = setupProgressInterval(state);
+      state.is_playing = playerData.isPlaying;
+      if (duration > 0) {
+        state.current_time = Math.min(currentTime, Math.ceil(duration));
+        state.progress = clamp(playerData.progress, 0, 1);
+      } else if (playlist.hasLoadedTrack()) {
+        state.current_time = 0;
+        state.progress = 0;
+      }
 
-        // Play initial track if applicable (pass restore flag if we have saved state with progress)
-        const shouldRestoreProgress = !!(hasSavedState && state.current_time > 0);
-        await playTrack(state, state.current_index, shouldRestoreProgress);
+      // `state.volume` is the user's remembered non-muted volume. The native
+      // player's zero while muted must not overwrite it.
+      if (!state.is_muted && Number.isFinite(playerData.volume)) {
+        state.volume = clamp(playerData.volume, 0, 1);
+      }
 
-        // Note: Seek position is now restored directly in playCurrentTrack
-        // The seek happens immediately after the track starts playing
-        if (shouldRestoreProgress) {
-            console.log(`🔄 Restoring playback position: ${state.current_time}s`);
-        }
-        
-        await window.run();
-        
-        // Cleanup
-        clearInterval(progressInterval);
+      if (Date.now() - lastPersistedAt >= 5000) {
+        lastPersistedAt = Date.now();
+        void savePlayerState(state);
+      }
     } catch (error) {
-        console.error("Initialization Error:", error);
+      console.error("Playback state update failed:", error);
     }
+  }, PLAYBACK_DEFAULTS.PROGRESS_INTERVAL_MS);
 }
 
-main()
+function setupCallbacks(state: PlayerStateGlobal): void {
+  state.pause = () => {
+    playlist.pause();
+    state.is_playing = false;
+    void savePlayerState(state);
+  };
+
+  state.play = async () => {
+    await startPlayback(state);
+  };
+
+  state.toggle_play = async () => {
+    if (state.is_playing) state.pause();
+    else await startPlayback(state);
+  };
+
+  state.next_track = async () => {
+    try {
+      await playlist.nextTrack();
+      const nextIndex = playlist.getCurrentIndex();
+      if (state.current_index !== nextIndex) {
+        updateTrackState(state, nextIndex);
+        void updateCoverImage(state, nextIndex);
+      }
+      await savePlayerState(state);
+    } catch (error) {
+      state.is_playing = false;
+      console.error("Unable to advance to next track:", error);
+    }
+  };
+
+  state.previous_track = async () => {
+    try {
+      await playlist.previousTrack();
+      const previousIndex = playlist.getCurrentIndex();
+      if (state.current_index !== previousIndex) {
+        updateTrackState(state, previousIndex);
+        void updateCoverImage(state, previousIndex);
+      }
+      await savePlayerState(state);
+    } catch (error) {
+      state.is_playing = false;
+      console.error("Unable to go to previous track:", error);
+    }
+  };
+
+  state.select_track = async (index: number) => {
+    if (index < 0 || index >= playlist.getTotalTracks()) return;
+    // Clear the old selection immediately. If decoding/loading the new audio
+    // fails, stale metadata and artwork still cannot remain on screen.
+    updateTrackState(state, index);
+    invalidateCurrentCoverImage(state);
+    try {
+      await playlist.goToTrack(index);
+      await savePlayerState(state);
+    } catch (error) {
+      console.error("Unable to select track:", error);
+    }
+  };
+
+  state.set_volume = (volume: number) => {
+    if (!Number.isFinite(volume)) return;
+    const normalized = clamp(volume, 0, 1);
+    state.volume = normalized;
+    // Changing the slider is an explicit unmute action.
+    state.is_muted = false;
+    playlist.setVolume(normalized);
+    void savePlayerState(state);
+  };
+
+  state.toggle_mute = () => {
+    state.is_muted = !state.is_muted;
+    playlist.setVolume(state.is_muted ? 0 : state.volume);
+    void savePlayerState(state);
+  };
+
+  state.toggle_shuffle = () => {
+    state.is_shuffle = !state.is_shuffle;
+    playlist.setShuffle(state.is_shuffle);
+    void savePlayerState(state);
+  };
+
+  state.toggle_repeat = () => {
+    const current = playlist.getRepeatMode();
+    const next: RepeatMode = current === "off"
+      ? "one"
+      : current === "one"
+        ? "all"
+        : "off";
+    playlist.setRepeatMode(next);
+    setRepeatState(state, next);
+    void savePlayerState(state);
+  };
+
+  state.seek = async (position: number) => {
+    if (!Number.isFinite(position)) return;
+    const normalized = clamp(position, 0, 1);
+    const duration = Math.max(0, safeNumber(playlist.getDuration(), state.current_duration));
+    state.progress = normalized;
+    state.current_time = Math.round(normalized * duration);
+    await playlist.seek(normalized);
+    await savePlayerState(state);
+  };
+
+  state.add_song = async () => {
+    try {
+      const selectedFolder = await selectFolder();
+      if (!selectedFolder) return;
+
+      const newSongs = await scanExternalFolder(selectedFolder.path());
+      const existingPaths = new Set(playlist.songs.map((song) => song.path));
+      const songsToAdd = newSongs.filter((song) => !existingPaths.has(song.path));
+      if (songsToAdd.length === 0) return;
+
+      await playlist.replaceSongs([...playlist.songs, ...songsToAdd]);
+      await storage.set(STORAGE_KEYS.SONGS, playlist.songs);
+      await refreshPlaylistState(state);
+      await savePlayerState(state);
+    } catch (error) {
+      console.error("Unable to add songs:", error);
+    }
+  };
+
+  state.search = (query: string) => {
+    state.media_query = query;
+    updateSearchResults(state);
+  };
+
+  state.change_view = (view: string) => {
+    const validViews = new Set(["player", "playlists", "search", "library", "settings"]);
+    state.current_view = validViews.has(view) ? view : "player";
+  };
+
+  state.clear_playlist = () => {
+    void clearPlaylist(state).catch((error) => {
+      console.error("Unable to clear playlist:", error);
+    });
+  };
+
+  state.playlist = [];
+  state.search_results = [];
+}
+
+async function main(): Promise<void> {
+  let progressInterval: ReturnType<typeof setInterval> | null = null;
+  let appState: PlayerStateGlobal | null = null;
+  try {
+    await loadOrRepairMusic();
+
+    const ui = (await slint.loadFile(UI_PATHS.MAIN_WINDOW)) as unknown as SlintModule;
+    const window = new ui.MainWindow();
+    const state = window.PlayerState as unknown as PlayerStateGlobal;
+    appState = state;
+
+    state.is_playing = false;
+    state.is_shuffle = DEFAULT_PERSISTED_PLAYER_STATE.shuffle;
+    state.is_repeat = false;
+    state.is_repeat_all = false;
+    state.current_title = "";
+    state.current_artist = "";
+    state.current_album = "";
+    state.current_duration = 0;
+    state.current_index = 0;
+    state.current_time = 0;
+    state.progress = 0;
+    state.volume = DEFAULT_PERSISTED_PLAYER_STATE.volume;
+    state.is_muted = false;
+    state.current_view = "player";
+    state.media_query = "";
+    state.current_cover_image = EMPTY_IMAGE;
+
+    setupPlaylistListeners(state);
+    setupCallbacks(state);
+    await refreshPlaylistState(state);
+
+    const restored = await loadPlayerState(state);
+    if (!restored) {
+      playlist.setIndex(0);
+      playlist.setShuffle(false);
+      playlist.setRepeatMode("off");
+      updateTrackState(state, 0);
+    }
+
+    playlist.setVolume(state.is_muted ? 0 : state.volume);
+    setRepeatState(state, playlist.getRepeatMode());
+    await updateCoverImage(state, playlist.getCurrentIndex());
+
+    // Restore selection, metadata, artwork, and position without surprising
+    // the user with autoplay. The first Play action can use current_time.
+    progressInterval = setupProgressInterval(state);
+    await window.run();
+  } catch (error) {
+    console.error("Initialization error:", error);
+  } finally {
+    if (progressInterval !== null) clearInterval(progressInterval);
+    if (appState !== null) {
+      try {
+        await savePlayerState(appState);
+      } catch (error) {
+        console.error("Final player-state save failed:", error);
+      }
+    }
+    try {
+      await playlist.dispose();
+    } catch (error) {
+      console.error("Cleanup error:", error);
+    }
+  }
+}
+
+void main();
