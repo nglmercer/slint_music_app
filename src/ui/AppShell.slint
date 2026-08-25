@@ -1,0 +1,136 @@
+import { Theme } from "./globals/Theme.slint";
+import { PlayerState } from "./globals/PlayerState.slint";
+import { AppState, AppView, AppError } from "./globals/AppState.slint";
+import { AppHeader } from "./components/common/AppHeader.slint";
+import { PlayerView } from "./components/player/PlayerView.slint";
+import { Playlist } from "./components/navigation/Playlist.slint";
+import { SearchView } from "./components/navigation/SearchView.slint";
+import { SettingsView } from "./views/SettingsView.slint";
+import { LibraryView } from "./views/LibraryView.slint";
+import { IconButton } from "./components/controls/IconButton.slint";
+import { ConfirmDialog } from "./components/dialogs/ConfirmDialog.slint";
+import { TrackMenu } from "./components/dialogs/TrackMenu.slint";
+
+export component AppShell {
+    property <bool> large-layout: root.width >= 1100px;
+    property <bool> confirm-clear-visible: false;
+    property <int> menu-index: -1;
+
+    VerticalLayout {
+        spacing: 0px;
+        AppHeader {
+            current-view: AppState.current-view;
+            navigate(view) => { AppState.change-view(view); }
+            add-song(title) => { PlayerState.add-song(title); }
+        }
+
+        if AppState.error-code != AppError.none : Rectangle {
+            min-height: 42px;
+            background: Theme.error.with-alpha(0.14);
+            HorizontalLayout {
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-sm;
+                spacing: Theme.spacing-sm;
+                Text {
+                    text: AppState.error-code == AppError.next ? @tr("Unable to play the next track") :
+                        AppState.error-code == AppError.previous ? @tr("Unable to play the previous track") :
+                        AppState.error-code == AppError.select ? @tr("Unable to select this track") :
+                        AppState.error-code == AppError.folder ? @tr("Unable to open or scan that folder") :
+                        AppState.error-code == AppError.clear ? @tr("Unable to clear the playlist") :
+                        AppState.error-code == AppError.playback ? @tr("Unable to play this track") :
+                        @tr("Unable to remove this track");
+                    color: Theme.text;
+                    font-size: Theme.font-sm;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                IconButton { icon: "close"; size: 30px; icon-size: 14px; tooltip: @tr("Dismiss"); accessible-label: @tr("Dismiss"); clicked => { AppState.dismiss-error(); } }
+            }
+        }
+
+        if AppState.is-scanning : Rectangle {
+            min-height: 36px;
+            background: Theme.accent-muted;
+            Text { text: @tr("Scanning music…") + " (" + AppState.scanned-track-count + ")"; color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.background;
+
+            if AppState.current-view == AppView.player : HorizontalLayout {
+                spacing: 0px;
+                PlayerView {
+                    horizontal-stretch: 1;
+                    compact-layout: !root.large-layout;
+                    show-queue => { AppState.change-view(AppView.playlist); }
+                }
+                if root.large-layout : Rectangle {
+                    width: 360px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    Playlist {
+                        show-header: true;
+                        song-selected(index) => { PlayerState.select-track(index); }
+                        add-song(title) => { PlayerState.add-song(title); }
+                        clear-playlist => { root.confirm-clear-visible = true; }
+                        track-options(index) => { root.menu-index = index; }
+                    }
+                }
+            }
+
+            if AppState.current-view == AppView.playlist : Playlist {
+                song-selected(index) => { PlayerState.select-track(index); }
+                add-song(title) => { PlayerState.add-song(title); }
+                clear-playlist => { root.confirm-clear-visible = true; }
+                track-options(index) => { root.menu-index = index; }
+            }
+
+            if AppState.current-view == AppView.search : SearchView {
+                search-query: AppState.search-query;
+                search-results: AppState.search-results;
+                is-searching: AppState.search-loading;
+                search(value) => { AppState.search(value); }
+                result-clicked(index) => {
+                    PlayerState.select-track(index);
+                    AppState.change-view(AppView.player);
+                }
+            }
+
+            if AppState.current-view == AppView.library : LibraryView { }
+
+            if AppState.current-view == AppView.settings : SettingsView {
+                back => { AppState.change-view(AppView.player); }
+            }
+
+            if root.confirm-clear-visible : ConfirmDialog {
+                show: true;
+                title: @tr("Clear playlist?");
+                message: @tr("This will remove all songs from the current playlist. Your music files will not be deleted.");
+                confirm-text: @tr("Clear Playlist");
+                cancelled => { root.confirm-clear-visible = false; }
+                confirmed => {
+                    root.confirm-clear-visible = false;
+                    PlayerState.clear-playlist();
+                }
+            }
+
+            if root.menu-index >= 0 : TrackMenu {
+                x: parent.width - self.width - Theme.spacing-lg;
+                y: parent.height - self.height - Theme.spacing-lg;
+                show: true;
+                track-title: PlayerState.playlist[root.menu-index].title == "" ? @tr("Unknown Title") : PlayerState.playlist[root.menu-index].title;
+                dismissed => { root.menu-index = -1; }
+                play => {
+                    PlayerState.select-track(root.menu-index);
+                    root.menu-index = -1;
+                }
+                remove => {
+                    PlayerState.remove-track(root.menu-index);
+                    root.menu-index = -1;
+                }
+            }
+        }
+    }
+}

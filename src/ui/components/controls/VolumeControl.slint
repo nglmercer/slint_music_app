@@ -1,20 +1,19 @@
-// VolumeControl.slint - Control de volumen modular mejorado
-import { Theme } from "../../Theme.slint";
+import { Theme } from "../../globals/Theme.slint";
 import { IconButton } from "./IconButton.slint";
 
 export component VolumeControl {
-    // Propiedades
+    // Properties.
     in-out property <float> volume: 0.7;
     in-out property <bool> is-muted: false;
     in property <bool> show-slider: true;
     in property <length> slider-width: 100px;
     in property <length> bar-height: 4px;
     
-    // Callbacks
+    // Callbacks.
     callback volume-changed(float);
     callback toggle-mute();
     
-    // Computed properties
+    // Computed properties.
     property <string> volume-icon: root.is-muted || root.volume == 0 ? "mute" : "volume";
     property <bool> is-hovering: false;
     property <bool> is-seeking: false;
@@ -27,86 +26,115 @@ export component VolumeControl {
         spacing: Theme.spacing-sm;
         alignment: center;
         
-        // Botón de volumen
+        // Volume button.
         IconButton {
             icon: root.volume-icon;
             size: 36px;
             icon-size: 18px;
-            tooltip: root.is-muted ? "Unmute" : "Mute";
+            tooltip: root.is-muted ? @tr("Unmute") : @tr("Mute");
+            accessible-label: root.is-muted ? @tr("Unmute") : @tr("Mute");
             clicked => {
                 root.toggle-mute();
             }
         }
         
-        // Slider de volumen personalizado
+        // Custom volume slider.
         if root.show-slider : Rectangle {
             width: root.slider-width;
             height: 24px;
+            border-width: slider-focus.has-focus ? 2px : 0px;
+            border-color: Theme.focus-ring;
+            border-radius: Theme.radius-sm;
             
-            // Track (fondo) - Barra de fondo visible
+            // Track background.
             Rectangle {
                 width: parent.width;
                 height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
                 y: (parent.height - self.height) / 2;
-                background: Theme.bg-tertiary;
+                background: Theme.surface-raised;
                 border-radius: root.bar-height / 2;
                 animate height { duration: 150ms; easing: ease-out; }
                 
-                // Fill (progreso) - Barra de progreso visible
+                // Progress fill.
                 Rectangle {
                     x: 0;
                     width: parent.width * max(0, min(1, root.display-volume));
                     height: parent.height;
-                    background: root.is-muted ? Theme.text-muted : Theme.primary;
+                    background: root.is-muted ? Theme.text-muted : Theme.accent;
                     border-radius: root.bar-height / 2;
                     animate width { duration: 100ms; easing: linear; }
                 }
             }
             
-            // Thumb (círculo) - Visible al hacer hover o al hacer seek
+                // Thumb, visible while hovering or seeking.
             if root.is-hovering || root.is-seeking : Rectangle {
                 x: (parent.width * max(0, min(1, root.display-volume))) - self.width / 2;
                 y: (parent.height - self.height) / 2;
                 width: 12px;
                 height: 12px;
-                background: white;
+                background: Theme.on-accent;
                 border-radius: 6px;
                 drop-shadow-blur: 4px;
                 drop-shadow-color: Theme.shadow;
             }
             
-            // Área táctil para seek - Cubre todo el slider
-            TouchArea {
+            // Seek interaction area covering the slider.
+            slider-focus := FocusScope {
                 width: parent.width;
                 height: parent.height;
-                
-                clicked => {
-                    root.volume = clamp(self.mouse-x / self.width, 0, 1);
-                    root.is-muted = false;
-                    root.volume-changed(root.volume);
-                }
-                
-                moved => {
-                    if self.pressed {
-                        root.is-seeking = true;
-                        root.volume = clamp(self.mouse-x / self.width, 0, 1);
+                focus-on-tab-navigation: true;
+                accessible-role: slider;
+                accessible-label: @tr("Volume");
+
+                KeyBinding {
+                    keys: @keys(LeftArrow);
+                    activated => {
+                        root.volume = max(0, root.display-volume - 0.05);
                         root.is-muted = false;
                         root.volume-changed(root.volume);
                     }
                 }
-                
-                pointer-event(event) => {
-                    if event.kind == PointerEventKind.move {
-                        root.is-hovering = true;
-                    } else if event.kind == PointerEventKind.cancel {
-                        root.is-hovering = false;
-                        root.is-seeking = false;
+                KeyBinding {
+                    keys: @keys(RightArrow);
+                    activated => {
+                        root.volume = min(1, root.display-volume + 0.05);
+                        root.is-muted = false;
+                        root.volume-changed(root.volume);
+                    }
+                }
+
+                TouchArea {
+                    width: parent.width;
+                    height: parent.height;
+
+                    clicked => {
+                        root.volume = clamp(self.mouse-x / self.width, 0, 1);
+                        root.is-muted = false;
+                        root.volume-changed(root.volume);
+                    }
+
+                    moved => {
+                        if self.pressed {
+                            root.is-seeking = true;
+                            root.volume = clamp(self.mouse-x / self.width, 0, 1);
+                            root.is-muted = false;
+                            root.volume-changed(root.volume);
+                        }
+                    }
+
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.move {
+                            root.is-hovering = true;
+                        } else if event.kind == PointerEventKind.cancel {
+                            root.is-hovering = false;
+                            root.is-seeking = false;
+                        }
                     }
                 }
             }
         }
         
-        // Porcentaje de volumen
+        // Volume percentage.
         if root.show-slider : Text {
             text: round(root.display-volume * 100) + "%";
             font-size: Theme.font-sm;

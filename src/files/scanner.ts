@@ -43,9 +43,9 @@ export function normalizeSong(value: unknown): Song | null {
                 : undefined;
 
     return {
-        title: typeof raw.title === "string" ? raw.title : "Unknown Title",
-        artist: typeof raw.artist === "string" ? raw.artist : "Unknown Artist",
-        album: typeof raw.album === "string" ? raw.album : "Unknown Album",
+        title: typeof raw.title === "string" && raw.title !== "Unknown Title" ? raw.title : "",
+        artist: typeof raw.artist === "string" && raw.artist !== "Unknown Artist" ? raw.artist : "",
+        album: typeof raw.album === "string" && raw.album !== "Unknown Album" ? raw.album : "",
         duration: Math.max(0, Math.round(finiteOr(raw.duration, 0))),
         path: raw.path,
         sampleRate: Math.max(0, Math.round(finiteOr(raw.sampleRate, 0))),
@@ -134,7 +134,10 @@ export async function repairStoredSongs(songs: unknown): Promise<{
     };
 }
 
-export async function scanExternalFolder(externalPath: string): Promise<Song[]> {
+export async function scanExternalFolder(
+    externalPath: string,
+    onSongFound?: (count: number) => void,
+): Promise<Song[]> {
     // 1. Normalize the path returned by the folder picker.
     const absolutePath = isAbsolute(externalPath) 
         ? externalPath 
@@ -175,7 +178,7 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
                 const artist = metadata.artist || extractArtist(fileName);
                 const album = metadata.album || extractAlbum(fileName);
 
-                // Extraer carátula usando music-metadata
+                // Extract embedded artwork with music-metadata.
                 let coverArtPath: string | undefined;
                 const coverArt = await extractCoverArt(fullPath);
                 if (coverArt) {
@@ -196,6 +199,7 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
                     channels: Number.isFinite(decoder.getChannels()) ? Math.max(0, Math.round(decoder.getChannels())) : 0,
                     coverArtPath,
                 });
+                onSongFound?.(songs.length);
             } catch (err) {
                 // Skip files that aren't valid audio or are corrupted
                 console.error(`Skipping (invalid audio): ${fullPath}`, err);
@@ -203,6 +207,7 @@ export async function scanExternalFolder(externalPath: string): Promise<Song[]> 
         }
     } catch (err) {
         console.error(`Failed to access directory: ${absolutePath}`, err);
+        throw new Error(`Unable to scan directory: ${absolutePath}`, { cause: err });
     }
 
     return songs;
@@ -219,7 +224,7 @@ export async function scanSingleFile(filePath: string): Promise<Song | null> {
         
         const fileName = absolutePath.split(/[\\/]/).pop()?.replace(/\.[^/.]+$/, "") || "";
         
-        // Extraer carátula
+        // Extract embedded artwork.
         let coverArtPath: string | undefined;
         const coverArt = await extractCoverArt(absolutePath);
         if (coverArt) {
@@ -232,8 +237,8 @@ export async function scanSingleFile(filePath: string): Promise<Song | null> {
         
         return {
             title: metadata.title || formatTitle(fileName),
-            artist: metadata.artist || "Unknown",
-            album: metadata.album || "Unknown",
+            artist: metadata.artist || "",
+            album: metadata.album || "",
             duration: Number.isFinite(decoder.getDuration()) ? Math.max(0, Math.round(decoder.getDuration())) : 0,
             path: absolutePath,
             sampleRate: Number.isFinite(decoder.getSampleRate()) ? Math.max(0, Math.round(decoder.getSampleRate())) : 0,
@@ -275,7 +280,7 @@ function extractArtist(fileName: string): string {
         }
     }
     
-    return "Unknown";
+    return "";
 }
 
 /**
@@ -288,7 +293,7 @@ function extractAlbum(fileName: string): string {
         return match[2]!.trim();
     }
     
-    return "Unknown";
+    return "";
 }
 
 /**

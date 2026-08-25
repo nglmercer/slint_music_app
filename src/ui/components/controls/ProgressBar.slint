@@ -1,29 +1,32 @@
-// ProgressBar.slint - Barra de progreso personalizable (FIXED)
-import { Theme } from "../../Theme.slint";
+// ProgressBar.slint - Customizable playback progress bar.
+import { Theme } from "../../globals/Theme.slint";
 
 export component ProgressBar {
-    // Propiedades
-    in-out property <float> progress: 0.0; // 0.0 a 1.0
+    // Properties.
+    in-out property <float> progress: 0.0; // Range: 0.0 to 1.0.
     in property <bool> is-seekable: true;
     in property <length> bar-height: 6px;
-    in property <color> track-color: Theme.bg-tertiary;
-    in property <color> fill-color: Theme.primary;
+    in property <color> track-color: Theme.surface-raised;
+    in property <color> fill-color: Theme.accent;
     in property <bool> show-thumb: true;
     
-    // Callback
+    // Callback.
     callback seek(float);
     
-    // Estados internos
+    // Internal state.
     property <bool> is-hovering: false;
     property <bool> is-seeking: false;
     
     min-height: root.bar-height + 10px;
     
-    // Contenedor
+        // Container.
     Rectangle {
         height: root.bar-height + 10px;
+        border-width: progress-focus.has-focus ? 2px : 0px;
+        border-color: Theme.focus-ring;
+        border-radius: Theme.radius-sm;
         
-        // Track (fondo)
+        // Track background.
         track := Rectangle {
             width: 100%;
             height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
@@ -32,7 +35,7 @@ export component ProgressBar {
             border-radius: root.bar-height / 2;
             animate height { duration: 150ms; easing: ease-out; }
             
-            // Fill (progreso)
+            // Progress fill.
             fill := Rectangle {
                 x: 0;
                 width: parent.width * max(0, min(1, root.progress));
@@ -41,13 +44,13 @@ export component ProgressBar {
                 border-radius: root.bar-height / 2;
                 animate width { duration: 100ms; easing: linear; }
                 
-                // Thumb (círculo)
+            // Thumb.
                 if root.show-thumb : Rectangle {
                     x: parent.width - self.width / 2;
                     y: (parent.height - self.height) / 2;
                     width: root.is-hovering || root.is-seeking ? 14px : 0px;
                     height: self.width;
-                    background: white;
+                    background: Theme.on-accent;
                     border-radius: self.width / 2;
                     drop-shadow-blur: 6px;
                     drop-shadow-color: Theme.shadow;
@@ -56,30 +59,48 @@ export component ProgressBar {
             }
         }
         
-        // Área táctil para seek
-        touch := TouchArea {
+        // Seek interaction area and keyboard slider.
+        progress-focus := FocusScope {
             width: parent.width;
             height: parent.height;
-            
-            clicked => {
-                if root.is-seekable {
-                    root.seek(clamp(self.mouse-x / self.width, 0, 1));
-                }
+            enabled: root.is-seekable;
+            focus-on-tab-navigation: true;
+            accessible-role: slider;
+            accessible-label: @tr("Progress");
+
+            KeyBinding {
+                keys: @keys(LeftArrow);
+                activated => { root.seek(max(0, root.progress - 0.05)); }
             }
-            
-            moved => {
-                if self.pressed && root.is-seekable {
-                    root.is-seeking = true;
-                    root.seek(clamp(self.mouse-x / self.width, 0, 1));
-                }
+            KeyBinding {
+                keys: @keys(RightArrow);
+                activated => { root.seek(min(1, root.progress + 0.05)); }
             }
-            
-            pointer-event(event) => {
-                if event.kind == PointerEventKind.move {
-                    root.is-hovering = true;
-                } else if event.kind == PointerEventKind.cancel {
-                    root.is-hovering = false;
-                    root.is-seeking = false;
+
+            touch := TouchArea {
+                width: parent.width;
+                height: parent.height;
+
+                clicked => {
+                    if root.is-seekable {
+                        root.seek(clamp(self.mouse-x / self.width, 0, 1));
+                    }
+                }
+
+                moved => {
+                    if self.pressed && root.is-seekable {
+                        root.is-seeking = true;
+                        root.seek(clamp(self.mouse-x / self.width, 0, 1));
+                    }
+                }
+
+                pointer-event(event) => {
+                    if event.kind == PointerEventKind.move {
+                        root.is-hovering = true;
+                    } else if event.kind == PointerEventKind.cancel {
+                        root.is-hovering = false;
+                        root.is-seeking = false;
+                    }
                 }
             }
         }

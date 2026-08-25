@@ -1,13 +1,11 @@
-// Icons.slint - Biblioteca de iconos SVG para la aplicación de música
-import { Theme } from "../../Theme.slint";
+import { Theme } from "../../globals/Theme.slint";
 
-// Componente de icono SVG base
+// Base SVG icon component.
 export component SvgIcon {
     in property <string> icon: "play";
     in property <length> size: 20px;
-    in property <color> color: Theme.text-primary;
+    in property <color> color: Theme.text;
     
-    // Renderiza el icono SVG correspondiente
     Image {
         width: root.size;
         height: root.size;
@@ -24,10 +22,19 @@ export component SvgIcon {
                root.icon == "repeat" ? @image-url("repeat.svg") :
                root.icon == "logo" ? @image-url("logo.svg") :
                root.icon == "home" ? @image-url("home.svg") :
+               root.icon == "queue" ? @image-url("queue.svg") :
                root.icon == "search" ? @image-url("search.svg") :
                root.icon == "library" ? @image-url("library.svg") :
                root.icon == "heart" ? @image-url("heart.svg") :
                root.icon == "settings" ? @image-url("settings.svg") :
+               root.icon == "arrow-left" ? @image-url("arrow-left.svg") :
+               root.icon == "more-horizontal" ? @image-url("more-horizontal.svg") :
+               root.icon == "plus" ? @image-url("plus.svg") :
+               root.icon == "folder-plus" ? @image-url("folder-plus.svg") :
+               root.icon == "music" ? @image-url("music.svg") :
+               root.icon == "close" ? @image-url("close.svg") :
+               root.icon == "trash" ? @image-url("trash.svg") :
+               root.icon == "check" ? @image-url("check.svg") :
                @image-url("play.svg");
     }
 }

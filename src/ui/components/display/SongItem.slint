@@ -1,169 +1,128 @@
-// SongItem.slint - Componente individual de canción en lista mejorado con SVG
-import { Theme } from "../../Theme.slint";
+import { Theme } from "../../globals/Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
+import { IconButton } from "../controls/IconButton.slint";
 
 export component SongItem {
-    // Propiedades
     in property <int> index: 0;
-    in property <string> title: "Song Title";
-    in property <string> artist: "Artist";
+    in property <string> title: "";
+    in property <string> artist: "";
     in property <int> duration: 0;
     in property <bool> is-selected: false;
     in property <bool> is-playing: false;
     in property <bool> show-index: true;
-    in property <bool> show-duration: true;
-    in property <bool> show-album-art: false;
+    in property <bool> show-album-art: true;
+    in property <bool> show-options: true;
     in property <image> cover-image;
-    
-    // Callbacks
+
     callback clicked();
-    callback play-clicked();
     callback options-clicked();
-    
-    // Estados
-    property <bool> is-hovered: touch.has-hover;
-    
-    min-height: 60px;
-    
-    // Funciones
+
+    property <bool> hovered: row-input.has-hover;
+
+    min-height: 68px;
+
     pure function format-duration(seconds: int) -> string {
-        return floor(seconds / 60) + ":" + 
-               (mod(seconds, 60) < 10 ? "0" : "") + 
-               mod(seconds, 60);
+        return floor(max(0, seconds) / 60) + ":" +
+            (mod(max(0, seconds), 60) < 10 ? "0" : "") +
+            mod(max(0, seconds), 60);
     }
-    
-    // Contenedor
-    container := Rectangle {
-        background: root.is-selected ? Theme.primary :
-                   root.is-hovered ? Theme.bg-hover :
-                   transparent;
+
+    Rectangle {
+        background: root.is-selected ? Theme.selection : root.hovered ? Theme.surface-hover : transparent;
         border-radius: Theme.radius-md;
-        
-        animate background { duration: 200ms; }
-        
+        border-width: row-touch.has-focus ? 2px : 0px;
+        border-color: Theme.focus-ring;
+
+        row-touch := FocusScope {
+            focus-on-tab-navigation: true;
+            accessible-role: list-item;
+            accessible-label: (root.title == "" ? @tr("Unknown Title") : root.title) + ", " + (root.artist == "" ? @tr("Unknown Artist") : root.artist);
+            key-pressed(event) => {
+                if event.text == " " || event.text == "\n" {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+
+            row-input := TouchArea {
+                clicked => { root.clicked(); }
+            }
+        }
+
         HorizontalLayout {
             padding-left: Theme.spacing-md;
-            padding-right: Theme.spacing-md;
+            padding-right: Theme.spacing-sm;
             padding-top: Theme.spacing-sm;
             padding-bottom: Theme.spacing-sm;
-            spacing: Theme.spacing-md;
+            spacing: Theme.spacing-sm;
             alignment: center;
-            
-            // Índice o indicador de reproducción con icono SVG
+
             Rectangle {
-                width: 40px;
-                
-                if root.is-playing : SvgIcon {
-                    icon: "volume";
-                    size: 16px;
-                    color: root.is-selected ? white : Theme.primary;
-                }
-                
-                if !root.is-playing && root.show-index && !root.is-hovered : Text {
+                width: 24px;
+                if root.is-playing : SvgIcon { icon: "music"; size: 16px; color: Theme.accent; }
+                if !root.is-playing && root.show-index : Text {
                     text: root.index + 1;
-                    font-size: Theme.font-md;
                     color: Theme.text-muted;
+                    font-size: Theme.font-sm;
                     horizontal-alignment: center;
-                }
-                
-                // Botón play al hover con icono SVG
-                if !root.is-playing && root.is-hovered : TouchArea {
-                    clicked => { root.play-clicked(); }
-                    
-                    Rectangle {
-                        width: 32px;
-                        height: 32px;
-                        background: Theme.primary;
-                        border-radius: 16px;
-                        
-                        SvgIcon {
-                            icon: "play";
-                            size: 14px;
-                            color: white;
-                        }
-                    }
+                    vertical-alignment: center;
                 }
             }
-            
-            // Album art (opcional) with runtime artwork and a fallback icon.
+
             if root.show-album-art : Rectangle {
                 width: 48px;
                 height: 48px;
+                background: Theme.surface-raised;
                 border-radius: Theme.radius-sm;
-                background: Theme.bg-tertiary;
                 clip: true;
-                
                 if root.cover-image.width > 0 && root.cover-image.height > 0 : Image {
                     width: 100%;
                     height: 100%;
                     source: root.cover-image;
                     image-fit: cover;
                 }
-
                 if root.cover-image.width <= 0 || root.cover-image.height <= 0 : SvgIcon {
-                    icon: "logo";
-                    size: 24px;
+                    icon: "music";
+                    size: 22px;
                     color: Theme.text-muted;
                 }
             }
-            
-            // Información de la canción
+
             VerticalLayout {
-                spacing: 4px;
-                
+                horizontal-stretch: 1;
+                spacing: 3px;
                 Text {
-                    text: root.title;
+                    text: root.title == "" ? @tr("Unknown Title") : root.title;
+                    color: root.is-playing ? Theme.accent : Theme.text;
                     font-size: Theme.font-md;
-                    font-weight: root.is-playing ? 700 : 400;
-                    color: root.is-playing ? Theme.primary : Theme.text-primary;
+                    font-weight: root.is-playing ? 700 : 500;
                     overflow: elide;
                 }
-                
                 Text {
-                    text: root.artist;
-                    font-size: Theme.font-sm;
+                    text: root.artist == "" ? @tr("Unknown Artist") : root.artist;
                     color: Theme.text-secondary;
+                    font-size: Theme.font-sm;
                     overflow: elide;
                 }
             }
-            
-            // Espaciador
-            Rectangle { }
-            
-            // Duración
-            if root.show-duration : Text {
+
+            Text {
                 text: root.format-duration(root.duration);
-                font-size: Theme.font-sm;
                 color: Theme.text-muted;
-                min-width: 50px;
+                font-size: Theme.font-sm;
+                min-width: 42px;
                 horizontal-alignment: right;
             }
-            
-            // Botón de opciones con icono SVG
-            if root.is-hovered : TouchArea {
-                width: 32px;
-                height: 32px;
+
+            if root.show-options : IconButton {
+                icon: "more-horizontal";
+                size: 34px;
+                icon-size: 18px;
+                tooltip: @tr("Track options");
+                accessible-label: @tr("Track options for") + " " + root.title;
                 clicked => { root.options-clicked(); }
-                
-                Rectangle {
-                    background: options-touch.has-hover ? Theme.bg-tertiary : transparent;
-                    border-radius: 16px;
-                    
-                    // Icono de tres puntos usando SVG
-                    SvgIcon {
-                        icon: "settings";
-                        size: 16px;
-                        color: Theme.text-secondary;
-                    }
-                }
-                
-                options-touch := TouchArea { }
             }
-        }
-        
-        // Área táctil principal
-        touch := TouchArea {
-            clicked => { root.clicked(); }
         }
     }
 }

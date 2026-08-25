@@ -27,4 +27,22 @@ describe("Slint runtime images", () => {
     expect(EMPTY_IMAGE.height).toBe(0);
     expect(EMPTY_IMAGE.data.length).toBe(0);
   });
+
+  test("can decode a bounded thumbnail instead of full-resolution artwork", async () => {
+    const encoded = await sharp({
+      create: {
+        width: 300,
+        height: 200,
+        channels: 3,
+        background: { r: 40, g: 50, b: 60 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const thumbnail = await loadImageFromBuffer(encoded, 64);
+    expect(thumbnail?.width).toBe(64);
+    expect(thumbnail?.height).toBe(43);
+    expect(thumbnail?.data.length).toBe(64 * 43 * 4);
+  });
 });

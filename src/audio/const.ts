@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 export enum TrackEndReason {
     COMPLETED = "completed",
     MANUAL = "manual",
@@ -11,13 +13,14 @@ export enum TrackEvents {
 
 // Storage keys
 export const STORAGE_KEYS = {
-    PLAYER_STATE: "player_state",
-    SONGS: "songs",
+  PLAYER_STATE: "player_state",
+  APP_SETTINGS: "app_settings",
+  SONGS: "songs",
 } as const;
 
 // UI paths
 export const UI_PATHS = {
-    MAIN_WINDOW: "src/ui/main.slint",
+    MAIN_WINDOW: join(import.meta.dir, "..", "ui", "main.slint"),
 } as const;
 
 // Playback defaults

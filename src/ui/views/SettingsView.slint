@@ -1,0 +1,68 @@
+import { Theme } from "../globals/Theme.slint";
+import { AppState, Accent, Language } from "../globals/AppState.slint";
+import { IconButton } from "../components/controls/IconButton.slint";
+import { ThemeSelector } from "../components/settings/ThemeSelector.slint";
+import { LanguageSelector } from "../components/settings/LanguageSelector.slint";
+
+export component SettingsView {
+    callback back();
+
+    VerticalLayout {
+        padding: Theme.spacing-xl;
+        spacing: Theme.spacing-lg;
+
+        HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            alignment: start;
+            IconButton {
+                icon: "arrow-left";
+                size: 38px;
+                icon-size: 18px;
+                tooltip: @tr("Back");
+                accessible-label: @tr("Back");
+                clicked => { root.back(); }
+            }
+            Text {
+                text: @tr("Settings");
+                color: Theme.text;
+                font-size: Theme.font-2xl;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border; }
+
+        VerticalLayout {
+            spacing: Theme.spacing-sm;
+            Text { text: @tr("Appearance"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
+            Text { text: @tr("Accent color"); color: Theme.text-secondary; font-size: Theme.font-md; }
+            ThemeSelector {
+                selected: AppState.accent;
+                accent-selected(value) => {
+                    AppState.accent = value;
+                    AppState.accent-changed(value == Accent.purple ? "purple" : value == Accent.pink ? "pink" : "green");
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.spacing-sm;
+            Text { text: @tr("Language"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
+            Text { text: @tr("Choose the language used by the interface"); color: Theme.text-secondary; font-size: Theme.font-md; }
+            LanguageSelector {
+                selected: AppState.language;
+                language-selected(value) => {
+                    AppState.language = value;
+                    AppState.language-changed(value == Language.system ? "system" : value == Language.en ? "en" : "es");
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.spacing-sm;
+            Text { text: @tr("About"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
+            Text { text: @tr("A simple desktop music player built with Slint."); color: Theme.text-secondary; font-size: Theme.font-md; }
+        }
+    }
+}

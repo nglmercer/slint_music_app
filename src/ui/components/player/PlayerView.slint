@@ -1,6 +1,5 @@
-// PlayerView.slint - Vista principal del reproductor mejorada
-import { Theme } from "../../Theme.slint";
-import { PlayerState } from "../../PlayerState.slint";
+import { Theme } from "../../globals/Theme.slint";
+import { PlayerState } from "../../globals/PlayerState.slint";
 import { AlbumArt } from "../display/AlbumArt.slint";
 import { TrackInfo } from "../display/TrackInfo.slint";
 import { ProgressBar } from "../controls/ProgressBar.slint";
@@ -8,100 +7,79 @@ import { TimeDisplay } from "../display/TimeDisplay.slint";
 import { PlaybackControls } from "./PlaybackControls.slint";
 import { VolumeControl } from "../controls/VolumeControl.slint";
 import { IconButton } from "../controls/IconButton.slint";
-import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component PlayerView {
-    in property <bool> compact-mode: false;
+    callback show-queue();
+    in property <bool> compact-layout: false;
 
-    // Contenedor Principal
     VerticalLayout {
-        padding: Theme.spacing-xl;
-        spacing: Theme.spacing-lg;
+        padding-left: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
+        padding-right: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
+        padding-top: root.compact-layout ? Theme.spacing-sm : Theme.spacing-lg;
+        padding-bottom: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
+        spacing: root.compact-layout ? Theme.spacing-sm : Theme.spacing-lg;
         alignment: center;
 
-        // Grupo de Arte y Texto
-        VerticalLayout {
-            spacing: Theme.spacing-md;
-            alignment: center;
-
-            AlbumArt {
-                size: root.compact-mode ? 200px : 300px;
-                is-playing: PlayerState.is-playing;
-                clicked => { PlayerState.toggle-play(); }
-            }
-
-            TrackInfo {
-                title: PlayerState.current-title;
-                artist: PlayerState.current-artist;
-                album: PlayerState.current-album;
-                show-album: !root.compact-mode;
-            }
+        AlbumArt {
+            size: root.compact-layout ? 190px : 280px;
+            is-playing: PlayerState.is-playing;
+            clicked => { PlayerState.toggle-play(); }
         }
 
-        // Sección de Progreso
+        TrackInfo {
+            horizontal-stretch: 1;
+            max-width: 520px;
+            title-size: root.compact-layout ? Theme.font-xl : Theme.font-2xl;
+            artist-size: root.compact-layout ? Theme.font-md : Theme.font-lg;
+            title: PlayerState.current-title;
+            artist: PlayerState.current-artist;
+            album: PlayerState.current-album;
+        }
+
         VerticalLayout {
-            max-width: 450px;
+            horizontal-stretch: 1;
+            max-width: 520px;
             spacing: Theme.spacing-xs;
-            
             ProgressBar {
                 progress: PlayerState.progress;
-                seek(val) => {
-                    PlayerState.progress = val;
-                    PlayerState.seek(val);
-                }
+                seek(value) => { PlayerState.seek(value); }
             }
-
             TimeDisplay {
                 current-seconds: PlayerState.current-time;
                 total-seconds: PlayerState.current-duration;
             }
         }
 
-        // Controles de Reproducción
         PlaybackControls {
             is-playing: PlayerState.is-playing;
             is-shuffle: PlayerState.is-shuffle;
-            is-repeat: PlayerState.is-repeat;
-            is-repeat-all: PlayerState.is-repeat-all;
-            
+            repeat-mode: PlayerState.repeat-mode;
+            main-button-size: root.compact-layout ? 52px : 64px;
+            secondary-button-size: root.compact-layout ? 40px : 46px;
             play-pause => { PlayerState.toggle-play(); }
-            next => { PlayerState.next-track(); }
             previous => { PlayerState.previous-track(); }
+            next => { PlayerState.next-track(); }
             toggle-shuffle => { PlayerState.toggle-shuffle(); }
             toggle-repeat => { PlayerState.toggle-repeat(); }
         }
 
-        // Controles Inferiores (Volumen y extras)
         HorizontalLayout {
-            max-width: 450px;
-            alignment: root.compact-mode ? center : space-between;
-            
-            // Botón de favorito con icono SVG (solo en modo expandido)
-            if !root.compact-mode : IconButton { 
-                icon: "heart"; 
-                size: 40px;
-                icon-size: 20px;
-                tooltip: "Add to Favorites";
-            }
-            
-            // Control de volumen - siempre visible
+            spacing: Theme.spacing-md;
+            alignment: center;
             VolumeControl {
                 volume: PlayerState.volume;
                 is-muted: PlayerState.is-muted;
-                slider-width: root.compact-mode ? 120px : 150px;
-                volume-changed(v) => { PlayerState.set-volume(v); }
+                slider-width: root.compact-layout ? 110px : 160px;
+                volume-changed(value) => { PlayerState.set-volume(value); }
                 toggle-mute => { PlayerState.toggle-mute(); }
             }
-            
-            // Botón de menú con icono SVG (solo en modo expandido)
-            if !root.compact-mode : IconButton { 
-                icon: "library"; 
-                size: 40px;
-                icon-size: 20px;
-                tooltip: "Show Playlist";
-                clicked => {
-                    PlayerState.change-view("playlists");
-                }
+            IconButton {
+                icon: "library";
+                size: 38px;
+                icon-size: 18px;
+                tooltip: @tr("Show playlist");
+                accessible-label: @tr("Show playlist");
+                clicked => { root.show-queue(); }
             }
         }
     }

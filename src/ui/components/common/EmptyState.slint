@@ -1,0 +1,79 @@
+import { Theme } from "../../globals/Theme.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
+
+export component EmptyState {
+    in property <string> icon: "music";
+    in property <string> title: "";
+    in property <string> description: "";
+    in property <string> action-text: "";
+    callback action();
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.spacing-md;
+        padding: Theme.spacing-xl;
+
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            background: Theme.surface-raised;
+            border-radius: Theme.radius-round;
+
+            SvgIcon {
+                icon: root.icon;
+                size: 34px;
+                color: Theme.accent;
+            }
+        }
+
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: Theme.font-lg;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+
+        if root.description != "" : Text {
+            text: root.description;
+            color: Theme.text-secondary;
+            font-size: Theme.font-md;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if root.action-text != "" : Rectangle {
+            width: action-label.width + 48px;
+            height: 42px;
+            background: action-input.has-hover ? Theme.accent-hover : Theme.accent;
+            border-radius: Theme.radius-md;
+            border-width: action-touch.has-focus ? 2px : 0px;
+            border-color: Theme.focus-ring;
+
+            action-label := Text {
+                text: root.action-text;
+                color: Theme.on-accent;
+                font-size: Theme.font-md;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            action-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: button;
+                accessible-label: root.action-text;
+                key-pressed(event) => {
+                    if event.text == " " || event.text == "\n" {
+                        root.action();
+                        return accept;
+                    }
+                    return reject;
+                }
+                action-input := TouchArea {
+                    clicked => { root.action(); }
+                }
+            }
+        }
+    }
+}

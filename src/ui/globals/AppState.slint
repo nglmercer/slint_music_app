@@ -1,0 +1,59 @@
+import { Song } from "./PlayerState.slint";
+
+export enum AppView {
+    player,
+    playlist,
+    search,
+    library,
+    settings,
+}
+
+export enum Accent {
+    purple,
+    pink,
+    green,
+}
+
+export enum Language {
+    system,
+    en,
+    es,
+}
+
+export enum AppError {
+    none,
+    next,
+    previous,
+    select,
+    folder,
+    clear,
+    playback,
+    remove,
+}
+
+export enum ScanState {
+    idle,
+    selecting,
+    scanning,
+    completed,
+    error,
+}
+
+export global AppState {
+    in-out property <AppView> current-view: AppView.player;
+    in-out property <string> search-query: "";
+    in-out property <[Song]> search-results: [];
+    in-out property <bool> search-loading: false;
+    in-out property <AppError> error-code: AppError.none;
+    in-out property <bool> is-scanning: false;
+    in-out property <ScanState> scan-state: ScanState.idle;
+    in-out property <int> scanned-track-count: 0;
+    in-out property <Accent> accent: Accent.purple;
+    in-out property <Language> language: Language.system;
+
+    callback change-view(AppView);
+    callback search(string);
+    callback accent-changed(string);
+    callback language-changed(string);
+    callback dismiss-error();
+}

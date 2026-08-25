@@ -6,6 +6,7 @@ import {
 import type { AudioPlayerConfig } from "miniaudio_node";
 import type { Song } from "../files/scanner";
 import { TrackEndReason, TrackEvents, PLAYBACK_DEFAULTS } from "./const";
+import { createShuffleQueue } from "./shuffle";
 import type { RepeatMode } from "./state";
 
 type NativePlaybackState = "Stopped" | "Loaded" | "Playing" | "Paused";
@@ -173,7 +174,6 @@ export class PlaylistManager {
 
     this.isStopping = false;
     this.clearMonitorInterval();
-    this.notifyTrackEnd(TrackEndReason.MANUAL);
     this.stopNativePlayerForTransition();
 
     const generation = ++this.playbackGeneration;
@@ -368,9 +368,21 @@ export class PlaylistManager {
     }
 
     await this.enqueueTransition(async () => {
+      const previousIndex = this.currentTrackIndex;
+      const hadCurrentTrack = this.trackStarted;
       this.clearMonitorInterval();
       this.notifyTrackEnd(TrackEndReason.MANUAL);
       this.stopNativePlayerForTransition();
+      if (this.shuffle && hadCurrentTrack && previousIndex !== index) {
+        // A manual selection becomes the new history cursor. Remove stale
+        // occurrences of the selected track before recording the old one.
+        this.shuffleHistory = this.shuffleHistory.filter(
+          (historyIndex) => historyIndex !== index,
+        );
+        if (this.shuffleHistory.at(-1) !== previousIndex) {
+          this.shuffleHistory.push(previousIndex);
+        }
+      }
       this.currentTrackIndex = index;
       if (this.shuffle) this.removeFromShuffleQueue(index);
       await this.playCurrentTrack(seekToSeconds);
@@ -597,6 +609,16 @@ export class PlaylistManager {
     };
   }
 
+  /** Exposes a snapshot for diagnostics and deterministic playlist tests. */
+  getUpcomingShuffleQueue(): number[] {
+    return [...this.shuffleQueue];
+  }
+
+  /** Exposes a snapshot of the previous-track history. */
+  getShuffleHistory(): number[] {
+    return [...this.shuffleHistory];
+  }
+
   on(
     event: TrackEvents.TRACK_START,
     callback: (track: Track, index: number) => void,
@@ -731,10 +753,10 @@ export class PlaylistManager {
   }
 
   private resetShuffleQueue(): void {
-    this.shuffleQueue = [];
-    for (let index = 0; index < this.tracks.length; index += 1) {
-      if (index !== this.currentTrackIndex) this.shuffleQueue.push(index);
-    }
+    this.shuffleQueue = createShuffleQueue(
+      this.tracks.length,
+      this.currentTrackIndex,
+    );
   }
 
   private removeFromShuffleQueue(index: number): void {

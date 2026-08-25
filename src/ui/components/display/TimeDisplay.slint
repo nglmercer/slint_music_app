@@ -1,14 +1,14 @@
-// TimeDisplay.slint - Componente para mostrar tiempo
-import { Theme } from "../../Theme.slint";
+// TimeDisplay.slint - Display elapsed or remaining playback time.
+import { Theme } from "../../globals/Theme.slint";
 
 export component TimeDisplay {
-    // Propiedades
+    // Properties.
     in property <int> current-seconds: 0;
     in property <int> total-seconds: 0;
     in property <bool> show-total: true;
-    in property <bool> show-remaining: false; // Muestra tiempo restante en vez de total
+    in property <bool> show-remaining: false; // Show remaining time instead of total.
     
-    // Funciones auxiliares
+    // Helper functions.
     pure function format-time(seconds: int) -> string {
         return floor(seconds / 60) + ":" + 
                (mod(seconds, 60) < 10 ? "0" : "") + 
@@ -21,7 +21,7 @@ export component TimeDisplay {
         spacing: Theme.spacing-md;
         alignment: space-between;
         
-        // Tiempo actual
+        // Current time.
         Text {
             text: root.format-time(root.current-seconds);
             font-size: Theme.font-sm;
@@ -29,7 +29,7 @@ export component TimeDisplay {
             min-width: 45px;
         }
         
-        // Tiempo total o restante
+        // Total or remaining time.
         if root.show-total : Text {
             text: root.show-remaining ? 
                   "-" + root.format-time(root.remaining) :

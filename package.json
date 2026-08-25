@@ -7,13 +7,14 @@
     "start": "bun run src/index.ts",
     "dev": "bun --watch src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "check": "bun run typecheck && bun test",
+    "translations:extract": "bun run scripts/extract-translations.ts",
+    "translations:compile": "bun run scripts/compile-translations.ts"
   },
   "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
+    "@types/bun": "1.4.0",
+    "typescript": "5.9.3"
   },
   "dependencies": {
     "miniaudio_node": "^1.6.3",

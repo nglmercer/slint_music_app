@@ -1,8 +1,8 @@
 import { AsyncFileDialog } from "./index";
-export const selectFolder = async () => {
+export const selectFolder = async (title: string) => {
   try {
     const dialog = new AsyncFileDialog();
-    dialog.setTitle("Select a Folder");
+    dialog.setTitle(title);
     
     const selectedFolder = await dialog.pickFolder();
     return selectedFolder;

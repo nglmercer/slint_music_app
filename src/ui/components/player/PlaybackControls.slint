@@ -1,85 +1,71 @@
-// PlaybackControls.slint - Controles principales de reproducción
-import { Theme } from "../../Theme.slint";
-import { IconButton } from "../controls/IconButton.slint";
+import { Theme } from "../../globals/Theme.slint";
+import { PlayerState, RepeatMode } from "../../globals/PlayerState.slint";
+import { IconButton, ButtonVariant } from "../controls/IconButton.slint";
 
 export component PlaybackControls {
-    // Propiedades
-    in property <bool> is-playing: false;
-    in property <bool> is-shuffle: false;
-    in property <bool> is-repeat: false;
-    in property <bool> is-repeat-all: false;
-    in property <bool> show-secondary-controls: true;
+    in property <bool> is-playing: PlayerState.is-playing;
+    in property <bool> is-shuffle: PlayerState.is-shuffle;
+    in property <RepeatMode> repeat-mode: PlayerState.repeat-mode;
     in property <length> main-button-size: 64px;
-    in property <length> secondary-button-size: 48px;
-    
-    // Callbacks
+    in property <length> secondary-button-size: 46px;
+
     callback play-pause();
     callback next();
     callback previous();
     callback toggle-shuffle();
     callback toggle-repeat();
-    
+
     VerticalLayout {
-        spacing: Theme.spacing-lg;
-        
-        // Controles principales
+        spacing: Theme.spacing-md;
         HorizontalLayout {
-            spacing: Theme.spacing-xl;
+            spacing: Theme.spacing-lg;
             alignment: center;
-            
-            // Botón anterior
             IconButton {
                 icon: "previous";
                 size: root.secondary-button-size;
-                icon-size: 22px;
-                tooltip: "Previous";
+                icon-size: 21px;
+                tooltip: @tr("Previous");
+                accessible-label: @tr("Previous");
                 clicked => { root.previous(); }
             }
-            
-            // Botón play/pause (principal)
             IconButton {
                 icon: root.is-playing ? "pause" : "play";
                 size: root.main-button-size;
                 icon-size: 28px;
-                is-primary: true;
-                tooltip: root.is-playing ? "Pause" : "Play";
+                variant: ButtonVariant.primary;
+                tooltip: root.is-playing ? @tr("Pause") : @tr("Play");
+                accessible-label: root.is-playing ? @tr("Pause") : @tr("Play");
                 clicked => { root.play-pause(); }
             }
-            
-            // Botón siguiente
             IconButton {
                 icon: "next";
                 size: root.secondary-button-size;
-                icon-size: 22px;
-                tooltip: "Next";
+                icon-size: 21px;
+                tooltip: @tr("Next");
+                accessible-label: @tr("Next");
                 clicked => { root.next(); }
             }
         }
-        
-        // Controles secundarios
-        if root.show-secondary-controls : HorizontalLayout {
-            spacing: Theme.spacing-lg;
+
+        HorizontalLayout {
+            spacing: Theme.spacing-md;
             alignment: center;
-            
-            // Shuffle
             IconButton {
                 icon: "shuffle";
-                size: 36px;
-                icon-size: 16px;
-                is-active: root.is-shuffle;
-                custom-color: root.is-shuffle ? Theme.primary : Theme.text-secondary;
-                tooltip: root.is-shuffle ? "Shuffle On" : "Shuffle Off";
+                size: 38px;
+                icon-size: 17px;
+                active: root.is-shuffle;
+                tooltip: root.is-shuffle ? @tr("Shuffle on") : @tr("Shuffle off");
+                accessible-label: root.is-shuffle ? @tr("Shuffle on") : @tr("Shuffle off");
                 clicked => { root.toggle-shuffle(); }
             }
-            
-            // Repeat
             IconButton {
                 icon: "repeat";
-                size: 36px;
-                icon-size: 16px;
-                is-active: root.is-repeat || root.is-repeat-all;
-                custom-color: root.is-repeat || root.is-repeat-all ? Theme.primary : Theme.text-secondary;
-                tooltip: root.is-repeat ? "Repeat One" : root.is-repeat-all ? "Repeat All" : "Repeat Off";
+                size: 38px;
+                icon-size: 17px;
+                active: root.repeat-mode != RepeatMode.off;
+                tooltip: root.repeat-mode == RepeatMode.one ? @tr("Repeat one") : root.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat off");
+                accessible-label: root.repeat-mode == RepeatMode.one ? @tr("Repeat one") : root.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat off");
                 clicked => { root.toggle-repeat(); }
             }
         }

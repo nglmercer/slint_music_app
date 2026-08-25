@@ -5,8 +5,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import type { ImageData } from "slint-ui";
 import { loadImageFromBuffer } from "../utils/slint-image";
+import { getApplicationDataDirectory } from "./storage";
 
-export const COVER_ART_CACHE_DIR = resolve(process.cwd(), "data", "covers");
+export const COVER_ART_CACHE_DIR = join(getApplicationDataDirectory(), "covers");
 
 export interface CoverArtData {
     data: Buffer;
@@ -15,13 +16,13 @@ export interface CoverArtData {
 }
 
 /**
- * Extrae la carátula de un archivo de audio usando music-metadata
+ * Extract embedded artwork from an audio file using music-metadata.
  */
 export async function extractCoverArt(filePath: string): Promise<CoverArtData | null> {
     try {
         const metadata = await mm.parseFile(filePath);
         
-        // Buscar carátula en los metadatos
+        // Find embedded artwork in the metadata.
         const picture = metadata.common.picture?.[0];
         
         if (picture && picture.data) {
@@ -66,7 +67,7 @@ export async function coverArtToImageData(
 }
 
 /**
- * Crea una data URL desde los datos de la carátula
+ * Create a data URL from artwork bytes.
  */
 export function coverArtToDataURL(coverArt: CoverArtData): string {
     const base64 = coverArt.data.toString("base64");
@@ -106,7 +107,7 @@ export function isPersistentCoverArtPath(filePath: string | undefined): boolean 
 }
 
 /**
- * Extrae metadatos completos incluyendo carátula
+ * Extract complete metadata, including embedded artwork.
  */
 export async function extractMetadataWithCover(filePath: string): Promise<{
     title: string;
@@ -122,7 +123,7 @@ export async function extractMetadataWithCover(filePath: string): Promise<{
         const metadata = await mm.parseFile(filePath);
         const common = metadata.common;
         
-        // Extraer carátula
+        // Extract embedded artwork.
         const picture = common.picture?.[0];
         let coverArt: CoverArtData | null = null;
         
@@ -135,9 +136,9 @@ export async function extractMetadataWithCover(filePath: string): Promise<{
         }
         
         return {
-            title: common.title || "Unknown Title",
-            artist: common.artist || "Unknown Artist",
-            album: common.album || "Unknown Album",
+            title: common.title || "",
+            artist: common.artist || "",
+            album: common.album || "",
             duration: metadata.format.duration || 0,
             coverArt,
             year: common.year,
@@ -147,9 +148,9 @@ export async function extractMetadataWithCover(filePath: string): Promise<{
     } catch (error) {
         console.error(`Error extracting metadata from ${filePath}:`, error);
         return {
-            title: "Unknown Title",
-            artist: "Unknown Artist",
-            album: "Unknown Album",
+            title: "",
+            artist: "",
+            album: "",
             duration: 0,
             coverArt: null
         };

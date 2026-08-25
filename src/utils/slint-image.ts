@@ -9,11 +9,23 @@ export const EMPTY_IMAGE: ImageData = {
   data: new Uint8Array(0),
 };
 
-async function decodeImage(input: string | Buffer): Promise<ImageData | null> {
+async function decodeImage(
+  input: string | Buffer,
+  maxDimension = 0,
+): Promise<ImageData | null> {
   try {
     const sharp = (await import("sharp")).default;
-    const { data, info } = await sharp(input)
-      .ensureAlpha()
+    const pipeline = sharp(input).ensureAlpha();
+    if (maxDimension > 0) {
+      pipeline.resize({
+        width: maxDimension,
+        height: maxDimension,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
+    }
+
+    const { data, info } = await pipeline
       .raw()
       .toBuffer({ resolveWithObject: true });
 
@@ -40,6 +52,7 @@ async function decodeImage(input: string | Buffer): Promise<ImageData | null> {
 
 export async function loadImageFromFile(
   filePath: string,
+  maxDimension = 0,
 ): Promise<ImageData | null> {
   if (!filePath) {
     return null;
@@ -54,7 +67,7 @@ export async function loadImageFromFile(
     return null;
   }
 
-  const image = await decodeImage(filePath);
+  const image = await decodeImage(filePath, maxDimension);
   if (!image) {
     console.warn(`Unable to decode image: ${filePath}`);
   }
@@ -63,12 +76,13 @@ export async function loadImageFromFile(
 
 export async function loadImageFromBuffer(
   buffer: Buffer | Uint8Array,
+  maxDimension = 0,
 ): Promise<ImageData | null> {
   if (!buffer || buffer.length === 0) {
     return null;
   }
 
-  return decodeImage(Buffer.from(buffer));
+  return decodeImage(Buffer.from(buffer), maxDimension);
 }
 
 export function createPlaceholderImage(

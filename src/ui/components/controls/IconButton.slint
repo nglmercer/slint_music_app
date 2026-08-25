@@ -1,72 +1,83 @@
-// IconButton.slint - Con tooltip mejorado
-import { Theme } from "../../Theme.slint";
+import { Theme } from "../../globals/Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
-import { Tooltip } from "../common/Tooltip.slint";
+import { TooltipPopup } from "../common/TooltipPopup.slint";
+
+export enum ButtonVariant {
+    ghost,
+    secondary,
+    primary,
+    danger,
+}
 
 export component IconButton {
     in property <string> icon: "play";
-    in property <bool> is-primary: false;
-    in property <bool> is-active: false;
-    in property <bool> is-disabled: false;
-    in property <length> size: 48px;
+    in property <length> size: 44px;
     in property <length> icon-size: 20px;
-    in property <color> custom-color;
+    in property <ButtonVariant> variant: ButtonVariant.ghost;
+    in property <bool> active: false;
+    in property <bool> disabled: false;
     in property <string> tooltip: "";
-    in property <string> tooltip-position: "top"; // Nueva propiedad
-    
     callback clicked();
-    
-    property <bool> is-hovered: touch.has-hover;
-    property <bool> is-pressed: touch.pressed;
-    
-    property <color> icon-tint: root.is-disabled ? Theme.text-disabled :
-                                root.custom-color != transparent ? root.custom-color :
-                                root.is-primary ? Colors.white : Theme.text-primary;
-    
+
+    accessible-role: button;
+
+    property <bool> hovered: touch.has-hover;
+    property <bool> pressed: touch.pressed;
+    property <color> foreground: root.disabled ? Theme.text-disabled :
+        root.variant == ButtonVariant.primary ? Theme.on-accent :
+        root.variant == ButtonVariant.danger ? Theme.error : Theme.text;
+    property <color> fill: root.disabled ? Theme.surface-raised :
+        root.variant == ButtonVariant.primary ? Theme.accent :
+        root.variant == ButtonVariant.danger ? Theme.error.with-alpha(0.12) :
+        root.active || root.hovered ? Theme.surface-hover :
+        root.variant == ButtonVariant.secondary ? Theme.surface : transparent;
+
     min-width: root.size;
     min-height: root.size;
-    
-    container := Rectangle {
+
+    Rectangle {
         width: root.size;
         height: root.size;
         border-radius: root.size / 2;
-        
-        background: root.is-disabled ? Theme.bg-tertiary :
-                    root.is-primary ? Theme.primary :
-                    root.is-active ? Theme.bg-hover :
-                    root.is-hovered ? Theme.bg-hover :
-                    Theme.bg-secondary;
-        
-        border-width: root.is-active ? 2px : 0px;
-        border-color: root.custom-color != transparent ? root.custom-color : Theme.primary;
-        
-        animate background { duration: 200ms; easing: ease-in-out; }
-        
-        drop-shadow-blur: root.is-primary ? 12px : 0px;
-        drop-shadow-color: Theme.shadow;
-        
-        VerticalLayout {
-            alignment: center;
-            SvgIcon {
-                icon: root.icon;
-                size: root.icon-size;
-                color: root.icon-tint;
+        background: root.fill;
+        border-width: focus-scope.has-focus ? 2px : 0px;
+        border-color: Theme.focus-ring;
+        opacity: root.disabled ? 0.65 : 1;
+
+        animate background { duration: 140ms; easing: ease-in-out; }
+        animate border-width { duration: 100ms; easing: ease-out; }
+
+        SvgIcon {
+            icon: root.icon;
+            size: root.icon-size;
+            color: root.foreground;
+        }
+
+        focus-scope := FocusScope {
+            enabled: !root.disabled;
+            accessible-role: button;
+            accessible-label: root.accessible-label != "" ? root.accessible-label : root.tooltip;
+
+            key-pressed(event) => {
+                if event.text == " " || event.text == "\n" {
+                    root.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+
+            touch := TouchArea {
+                enabled: !root.disabled;
+                clicked => { root.clicked(); }
             }
         }
-        
-        y: root.is-pressed ? 1px : 0px;
+
+        y: root.pressed ? 1px : 0px;
         animate y { duration: 100ms; easing: ease-out; }
-        
-        touch := TouchArea {
-            enabled: !root.is-disabled;
-            clicked => { root.clicked(); }
-        }
     }
-    
-    // Tooltip mejorado usando el componente
-    Tooltip {
+
+    TooltipPopup {
         text: root.tooltip;
-        visible-tooltip: root.is-hovered && !root.is-disabled;
-        position: root.tooltip-position;
+        show: root.hovered && !root.disabled;
     }
 }

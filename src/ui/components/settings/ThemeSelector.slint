@@ -1,0 +1,153 @@
+import { Theme } from "../../globals/Theme.slint";
+import { Accent } from "../../globals/AppState.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
+
+export component ThemeSelector {
+    in property <Accent> selected: Accent.purple;
+    callback accent-selected(Accent);
+
+    HorizontalLayout {
+        spacing: Theme.spacing-sm;
+
+        Rectangle {
+            width: 116px;
+            height: 58px;
+            background: selected == Accent.purple ? Theme.accent-muted : Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: purple-touch.has-focus ? 2px : selected == Accent.purple ? 1px : 0px;
+            border-color: Theme.accent;
+
+            HorizontalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    background: Theme.preset-purple;
+                    border-radius: Theme.radius-round;
+                }
+                Text {
+                    text: @tr("Purple");
+                    color: Theme.text;
+                    font-size: Theme.font-sm;
+                    vertical-alignment: center;
+                }
+                if selected == Accent.purple : SvgIcon {
+                    icon: "check";
+                    size: 15px;
+                    color: Theme.accent;
+                }
+            }
+            purple-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: radio-button;
+                accessible-label: @tr("Purple");
+                key-pressed(event) => {
+                    if event.text == " " || event.text == "\n" {
+                        root.accent-selected(Accent.purple);
+                        return accept;
+                    }
+                    return reject;
+                }
+                purple-input := TouchArea {
+                    clicked => { root.accent-selected(Accent.purple); }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 116px;
+            height: 58px;
+            background: selected == Accent.pink ? Theme.accent-muted : Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: pink-touch.has-focus ? 2px : selected == Accent.pink ? 1px : 0px;
+            border-color: Theme.accent;
+
+            HorizontalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    background: Theme.preset-pink;
+                    border-radius: Theme.radius-round;
+                }
+                Text {
+                    text: @tr("Pink");
+                    color: Theme.text;
+                    font-size: Theme.font-sm;
+                    vertical-alignment: center;
+                }
+                if selected == Accent.pink : SvgIcon {
+                    icon: "check";
+                    size: 15px;
+                    color: Theme.accent;
+                }
+            }
+            pink-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: radio-button;
+                accessible-label: @tr("Pink");
+                key-pressed(event) => {
+                    if event.text == " " || event.text == "\n" {
+                        root.accent-selected(Accent.pink);
+                        return accept;
+                    }
+                    return reject;
+                }
+                pink-input := TouchArea {
+                    clicked => { root.accent-selected(Accent.pink); }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 116px;
+            height: 58px;
+            background: selected == Accent.green ? Theme.accent-muted : Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: green-touch.has-focus ? 2px : selected == Accent.green ? 1px : 0px;
+            border-color: Theme.accent;
+
+            HorizontalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    background: Theme.preset-green;
+                    border-radius: Theme.radius-round;
+                }
+                Text {
+                    text: @tr("Green");
+                    color: Theme.text;
+                    font-size: Theme.font-sm;
+                    vertical-alignment: center;
+                }
+                if selected == Accent.green : SvgIcon {
+                    icon: "check";
+                    size: 15px;
+                    color: Theme.accent;
+                }
+            }
+            green-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: radio-button;
+                accessible-label: @tr("Green");
+                key-pressed(event) => {
+                    if event.text == " " || event.text == "\n" {
+                        root.accent-selected(Accent.green);
+                        return accept;
+                    }
+                    return reject;
+                }
+                green-input := TouchArea {
+                    clicked => { root.accent-selected(Accent.green); }
+                }
+            }
+        }
+    }
+}

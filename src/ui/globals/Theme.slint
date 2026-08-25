@@ -1,0 +1,59 @@
+// Semantic design tokens shared by every view and reusable component.
+export global Theme {
+    // Surfaces
+    in-out property <color> background: #0f0f23;
+    in-out property <color> surface: #1a1a2e;
+    in-out property <color> surface-raised: #252538;
+    in-out property <color> surface-hover: #2d2d44;
+
+    // Borders and text
+    in-out property <color> border: #2d2d44;
+    in-out property <color> border-strong: #4a4a66;
+    in-out property <color> text: #ffffff;
+    in-out property <color> text-secondary: #a0a0b8;
+    in-out property <color> text-muted: #81819d;
+    in-out property <color> text-disabled: #5a5a75;
+
+    // Accent family. Bootstrap applies all of these together so controls do
+    // not retain stale purple selection or focus colors.
+    in-out property <color> accent: #6366f1;
+    in-out property <color> accent-hover: #4f46e5;
+    in-out property <color> accent-muted: #6366f140;
+    in-out property <color> on-accent: white;
+    in-out property <color> focus-ring: #818cf8;
+    in-out property <color> selection: #6366f140;
+    in-out property <color> preset-purple: #6366f1;
+    in-out property <color> preset-pink: #ec4899;
+    in-out property <color> preset-green: #10b981;
+
+    // Status colors
+    in-out property <color> success: #10b981;
+    in-out property <color> warning: #f59e0b;
+    in-out property <color> error: #ef4444;
+    in-out property <color> overlay: #00000080;
+    in-out property <color> shadow: #00000060;
+
+    // Spacing
+    in-out property <length> spacing-xs: 4px;
+    in-out property <length> spacing-sm: 8px;
+    in-out property <length> spacing-md: 16px;
+    in-out property <length> spacing-lg: 24px;
+    in-out property <length> spacing-xl: 32px;
+    in-out property <length> spacing-2xl: 48px;
+
+    // Radius
+    in-out property <length> radius-sm: 6px;
+    in-out property <length> radius-md: 12px;
+    in-out property <length> radius-lg: 20px;
+    in-out property <length> radius-xl: 30px;
+    in-out property <length> radius-round: 999px;
+
+    // Typography
+    in-out property <length> font-xs: 11px;
+    in-out property <length> font-sm: 13px;
+    in-out property <length> font-md: 15px;
+    in-out property <length> font-lg: 18px;
+    in-out property <length> font-xl: 24px;
+    in-out property <length> font-2xl: 32px;
+    in-out property <length> font-3xl: 40px;
+}

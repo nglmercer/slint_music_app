@@ -1,0 +1,66 @@
+import { Theme } from "../../globals/Theme.slint";
+import { Language } from "../../globals/AppState.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
+
+export component LanguageSelector {
+    in property <Language> selected: Language.system;
+    callback language-selected(Language);
+
+    HorizontalLayout {
+        spacing: Theme.spacing-sm;
+
+        Rectangle {
+            width: 116px;
+            height: 48px;
+            background: selected == Language.system ? Theme.accent-muted : Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: system-touch.has-focus ? 2px : selected == Language.system ? 1px : 0px;
+            border-color: Theme.accent;
+            Text { text: @tr("System"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
+            if selected == Language.system : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
+            system-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: radio-button;
+                accessible-label: @tr("System");
+                key-pressed(event) => { if event.text == " " || event.text == "\n" { root.language-selected(Language.system); return accept; } return reject; }
+                system-input := TouchArea { clicked => { root.language-selected(Language.system); } }
+            }
+        }
+
+        Rectangle {
+            width: 116px;
+            height: 48px;
+            background: selected == Language.en ? Theme.accent-muted : Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: english-touch.has-focus ? 2px : selected == Language.en ? 1px : 0px;
+            border-color: Theme.accent;
+            Text { text: @tr("English"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
+            if selected == Language.en : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
+            english-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: radio-button;
+                accessible-label: @tr("English");
+                key-pressed(event) => { if event.text == " " || event.text == "\n" { root.language-selected(Language.en); return accept; } return reject; }
+                english-input := TouchArea { clicked => { root.language-selected(Language.en); } }
+            }
+        }
+
+        Rectangle {
+            width: 116px;
+            height: 48px;
+            background: selected == Language.es ? Theme.accent-muted : Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: spanish-touch.has-focus ? 2px : selected == Language.es ? 1px : 0px;
+            border-color: Theme.accent;
+            Text { text: @tr("Spanish"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
+            if selected == Language.es : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
+            spanish-touch := FocusScope {
+                focus-on-tab-navigation: true;
+                accessible-role: radio-button;
+                accessible-label: @tr("Spanish");
+                key-pressed(event) => { if event.text == " " || event.text == "\n" { root.language-selected(Language.es); return accept; } return reject; }
+                spanish-input := TouchArea { clicked => { root.language-selected(Language.es); } }
+            }
+        }
+    }
+}
