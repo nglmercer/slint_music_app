@@ -12,7 +12,9 @@ import { ConfirmDialog } from "./components/dialogs/ConfirmDialog.slint";
 import { TrackMenu } from "./components/dialogs/TrackMenu.slint";
 
 export component AppShell {
-    property <bool> large-layout: root.width >= 1100px;
+    property <bool> narrow-layout: root.width < 700px;
+    property <bool> medium-layout: root.width >= 700px && root.width < 1200px;
+    property <bool> wide-layout: root.width >= 1200px;
     property <bool> confirm-clear-visible: false;
     property <int> menu-index: -1;
 
@@ -66,13 +68,14 @@ export component AppShell {
                 width: 100%;
                 height: 100%;
                 spacing: 0px;
+                cross-axis-alignment: stretch;
                 PlayerView {
                     horizontal-stretch: 1;
-                    compact-layout: !root.large-layout;
+                    compact-layout: !root.wide-layout;
                     show-queue => { AppState.change-view(AppView.playlist); }
                 }
-                if root.large-layout : Rectangle {
-                    width: 360px;
+                if root.wide-layout : Rectangle {
+                    width: Theme.sidebar-width;
                     background: Theme.surface;
                     border-width: 1px;
                     border-color: Theme.border;
@@ -86,13 +89,22 @@ export component AppShell {
                 }
             }
 
-            if AppState.current-view == AppView.playlist : Playlist {
+            if AppState.current-view == AppView.playlist : HorizontalLayout {
                 width: 100%;
                 height: 100%;
-                song-selected(index) => { PlayerState.select-track(index); }
-                add-song(title) => { PlayerState.add-song(title); }
-                clear-playlist => { root.confirm-clear-visible = true; }
-                track-options(index) => { root.menu-index = index; }
+                padding-left: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
+                padding-right: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
+                alignment: center;
+
+                Playlist {
+                    width: 100%;
+                    height: 100%;
+                    max-width: Theme.content-wide-width;
+                    song-selected(index) => { PlayerState.select-track(index); }
+                    add-song(title) => { PlayerState.add-song(title); }
+                    clear-playlist => { root.confirm-clear-visible = true; }
+                    track-options(index) => { root.menu-index = index; }
+                }
             }
 
             if AppState.current-view == AppView.search : SearchView {

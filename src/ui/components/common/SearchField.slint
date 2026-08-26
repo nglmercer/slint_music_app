@@ -1,20 +1,20 @@
 import { Theme } from "../../globals/Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
 import { IconButton } from "../controls/IconButton.slint";
-import { LineEdit } from "std-widgets.slint";
 
 export component SearchField {
     in-out property <string> query: "";
     callback changed(string);
     callback cleared();
 
-    min-height: 48px;
+    height: Theme.control-height;
 
     Rectangle {
         background: Theme.surface;
         border-radius: Theme.radius-md;
         border-width: search-input.has-focus ? 2px : 1px;
         border-color: search-input.has-focus ? Theme.focus-ring : Theme.border;
+        clip: true;
 
         HorizontalLayout {
             padding-left: Theme.spacing-md;
@@ -28,18 +28,31 @@ export component SearchField {
                 color: search-input.has-focus ? Theme.accent : Theme.text-muted;
             }
 
-            search-input-container := Rectangle {
+            Rectangle {
                 background: transparent;
                 horizontal-stretch: 1;
+                height: 100%;
 
-                search-input := LineEdit {
+                if root.query == "" : Text {
+                    text: @tr("Search songs, artists, or albums");
+                    width: 100%;
+                    height: 100%;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-md;
+                    vertical-alignment: center;
+                }
+
+                search-input := TextInput {
                     text <=> root.query;
                     input-type: search;
-                    placeholder-text: @tr("Search songs, artists, or albums");
                     accessible-placeholder-text: @tr("Search songs, artists, or albums");
+                    color: Theme.text;
                     font-size: Theme.font-md;
                     width: 100%;
                     height: 100%;
+                    vertical-alignment: center;
+                    selection-background-color: Theme.selection;
+                    selection-foreground-color: Theme.text;
 
                     edited => { root.changed(self.text); }
                     key-pressed(event) => {
@@ -59,7 +72,10 @@ export component SearchField {
                 icon-size: 15px;
                 tooltip: @tr("Clear search");
                 accessible-label: @tr("Clear search");
-                clicked => { root.cleared(); }
+                clicked => {
+                    root.query = "";
+                    root.cleared();
+                }
             }
         }
     }

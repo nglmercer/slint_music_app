@@ -12,25 +12,31 @@ export component PlayerView {
     callback show-queue();
     in property <bool> compact-layout: false;
 
+    // Custom components otherwise keep the preferred size of their children
+    // when placed in the AppShell's horizontal split layout.
+    preferred-width: 100%;
+    preferred-height: 100%;
+
     VerticalLayout {
         width: 100%;
         height: 100%;
         padding-left: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
         padding-right: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
-        padding-top: root.compact-layout ? Theme.spacing-sm : Theme.spacing-lg;
+        padding-top: root.compact-layout ? Theme.spacing-md : Theme.spacing-lg;
         padding-bottom: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
-        spacing: root.compact-layout ? Theme.spacing-sm : Theme.spacing-lg;
+        spacing: root.compact-layout ? Theme.spacing-md : Theme.spacing-lg;
         alignment: center;
+        cross-axis-alignment: center;
 
         AlbumArt {
-            size: root.compact-layout ? 190px : 280px;
+            size: root.compact-layout ? 220px : 300px;
             is-playing: PlayerState.is-playing;
             clicked => { PlayerState.toggle-play(); }
         }
 
         TrackInfo {
-            horizontal-stretch: 1;
-            max-width: 520px;
+            width: 100%;
+            max-width: Theme.player-content-width;
             title-size: root.compact-layout ? Theme.font-xl : Theme.font-2xl;
             artist-size: root.compact-layout ? Theme.font-md : Theme.font-lg;
             title: PlayerState.current-title;
@@ -39,8 +45,8 @@ export component PlayerView {
         }
 
         VerticalLayout {
-            horizontal-stretch: 1;
-            max-width: 520px;
+            width: 100%;
+            max-width: Theme.player-content-width;
             spacing: Theme.spacing-xs;
             ProgressBar {
                 progress: PlayerState.progress;

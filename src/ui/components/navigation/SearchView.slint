@@ -9,62 +9,72 @@ export component SearchView {
     in property <string> search-query: "";
     in property <[Song]> search-results: [];
     in property <bool> is-searching: false;
+    property <bool> narrow-layout: root.width < 700px;
 
     callback search(string);
     callback result-clicked(int);
 
-    VerticalLayout {
+    HorizontalLayout {
         width: 100%;
         height: 100%;
-        padding: Theme.spacing-xl;
-        spacing: Theme.spacing-lg;
+        padding-left: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
+        padding-right: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
+        alignment: center;
 
-        SearchField {
-            query: root.search-query;
-            changed(value) => { root.search(value); }
-            cleared => { root.search(""); }
-        }
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            max-width: Theme.content-wide-width;
+            spacing: Theme.spacing-lg;
 
-        if root.is-searching : EmptyState {
-            vertical-stretch: 1;
-            icon: "search";
-            title: @tr("Searching");
-            description: @tr("Looking through your music");
-        }
-
-        if !root.is-searching && root.search-query == "" : EmptyState {
-            vertical-stretch: 1;
-            icon: "music";
-            title: @tr("Search your music");
-            description: @tr("Find songs, artists, and albums");
-        }
-
-        if !root.is-searching && root.search-query != "" && root.search-results.length == 0 : EmptyState {
-            vertical-stretch: 1;
-            icon: "search";
-            title: @tr("No results found");
-            description: @tr("Try a different search");
-        }
-
-        if root.search-results.length > 0 : VerticalLayout {
-            vertical-stretch: 1;
-            spacing: Theme.spacing-sm;
-            Text {
-                text: @tr("Results") + " (" + root.search-results.length + ")";
-                color: Theme.text;
-                font-size: Theme.font-lg;
-                font-weight: 700;
+            SearchField {
+                width: 100%;
+                query: root.search-query;
+                changed(value) => { root.search(value); }
+                cleared => { root.search(""); }
             }
-            ListView {
+
+            if root.is-searching : EmptyState {
                 vertical-stretch: 1;
-                for song[index] in root.search-results : SongItem {
-                    index: song.index;
-                    title: song.title;
-                    artist: song.artist;
-                    duration: song.duration;
-                    show-options: false;
-                    cover-image: song.cover-image;
-                    clicked => { root.result-clicked(song.index); }
+                icon: "search";
+                title: @tr("Searching");
+                description: @tr("Looking through your music");
+            }
+
+            if !root.is-searching && root.search-query == "" : EmptyState {
+                vertical-stretch: 1;
+                icon: "music";
+                title: @tr("Search your music");
+                description: @tr("Find songs, artists, and albums");
+            }
+
+            if !root.is-searching && root.search-query != "" && root.search-results.length == 0 : EmptyState {
+                vertical-stretch: 1;
+                icon: "search";
+                title: @tr("No results found");
+                description: @tr("Try a different search");
+            }
+
+            if root.search-results.length > 0 : VerticalLayout {
+                vertical-stretch: 1;
+                spacing: Theme.spacing-sm;
+                Text {
+                    text: @tr("Results") + " (" + root.search-results.length + ")";
+                    color: Theme.text;
+                    font-size: Theme.font-lg;
+                    font-weight: 700;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for song[index] in root.search-results : SongItem {
+                        index: song.index;
+                        title: song.title;
+                        artist: song.artist;
+                        duration: song.duration;
+                        show-options: false;
+                        cover-image: song.cover-image;
+                        clicked => { root.result-clicked(song.index); }
+                    }
                 }
             }
         }

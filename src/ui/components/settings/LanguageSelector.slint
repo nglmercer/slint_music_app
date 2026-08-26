@@ -7,10 +7,14 @@ export component LanguageSelector {
     callback language-selected(Language);
 
     HorizontalLayout {
+        width: 100%;
+        max-width: 420px;
         spacing: Theme.spacing-sm;
 
         Rectangle {
-            width: 116px;
+            min-width: 105px;
+            preferred-width: 116px;
+            horizontal-stretch: 1;
             height: 48px;
             background: selected == Language.system ? Theme.accent-muted : Theme.surface;
             border-radius: Theme.radius-md;
@@ -28,7 +32,9 @@ export component LanguageSelector {
         }
 
         Rectangle {
-            width: 116px;
+            min-width: 105px;
+            preferred-width: 116px;
+            horizontal-stretch: 1;
             height: 48px;
             background: selected == Language.en ? Theme.accent-muted : Theme.surface;
             border-radius: Theme.radius-md;
@@ -46,7 +52,9 @@ export component LanguageSelector {
         }
 
         Rectangle {
-            width: 116px;
+            min-width: 105px;
+            preferred-width: 116px;
+            horizontal-stretch: 1;
             height: 48px;
             background: selected == Language.es ? Theme.accent-muted : Theme.surface;
             border-radius: Theme.radius-md;

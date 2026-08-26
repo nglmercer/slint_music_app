@@ -7,10 +7,14 @@ export component ThemeSelector {
     callback accent-selected(Accent);
 
     HorizontalLayout {
+        width: 100%;
+        max-width: 420px;
         spacing: Theme.spacing-sm;
 
         Rectangle {
-            width: 116px;
+            min-width: 105px;
+            preferred-width: 116px;
+            horizontal-stretch: 1;
             height: 58px;
             background: selected == Accent.purple ? Theme.accent-muted : Theme.surface;
             border-radius: Theme.radius-md;
@@ -57,7 +61,9 @@ export component ThemeSelector {
         }
 
         Rectangle {
-            width: 116px;
+            min-width: 105px;
+            preferred-width: 116px;
+            horizontal-stretch: 1;
             height: 58px;
             background: selected == Accent.pink ? Theme.accent-muted : Theme.surface;
             border-radius: Theme.radius-md;
@@ -104,7 +110,9 @@ export component ThemeSelector {
         }
 
         Rectangle {
-            width: 116px;
+            min-width: 105px;
+            preferred-width: 116px;
+            horizontal-stretch: 1;
             height: 58px;
             background: selected == Accent.green ? Theme.accent-muted : Theme.surface;
             border-radius: Theme.radius-md;
