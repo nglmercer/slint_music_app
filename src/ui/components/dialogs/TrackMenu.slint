@@ -9,60 +9,75 @@ export component TrackMenu {
     callback dismissed();
 
     if root.show : Rectangle {
-        width: 260px;
-        height: 158px;
-        background: Theme.surface-raised;
-        border-radius: Theme.radius-lg;
-        border-width: 1px;
-        border-color: Theme.border-strong;
-        drop-shadow-blur: 32px;
-        drop-shadow-color: Theme.shadow;
+        width: 100%;
+        height: 100%;
+        background: Theme.overlay;
 
-        VerticalLayout {
-            padding: 10px;
-            spacing: Theme.spacing-xs;
-            HorizontalLayout {
-                padding-left: Theme.spacing-sm;
-                spacing: Theme.spacing-sm;
-                Text { text: root.track-title; color: Theme.text; font-size: Theme.font-sm; overflow: elide; horizontal-stretch: 1; }
-                IconButton { icon: "close"; control-size: ControlSize.xs; tooltip: @tr("Close"); accessible-label: @tr("Close"); clicked => { root.dismissed(); } }
-            }
-            Rectangle {
-                height: 40px;
-                background: play-input.has-hover ? Theme.surface-hover : transparent;
-                border-radius: Theme.radius-sm;
-                Text { text: @tr("Play"); color: Theme.text; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
-                play-touch := FocusScope {
-                    width: 100%;
-                    height: 100%;
-                    focus-on-tab-navigation: true;
-                    accessible-role: button;
-                    accessible-label: @tr("Play");
-                    key-pressed(event) => {
-                        if event.text == " " || event.text == "\n" { root.play(); return accept; }
-                        if event.text == "Escape" { root.dismissed(); return accept; }
-                        return reject;
-                    }
-                    play-input := TouchArea { width: 100%; height: 100%; clicked => { root.play(); } }
+        // Dismiss when clicking outside the card
+        TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => { root.dismissed(); }
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(280px, parent.width - 32px);
+            height: 172px;
+            background: Theme.surface-raised;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            drop-shadow-blur: 32px;
+            drop-shadow-color: Theme.shadow;
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: Theme.spacing-xs;
+                HorizontalLayout {
+                    padding-left: Theme.spacing-sm;
+                    spacing: Theme.spacing-sm;
+                    Text { text: root.track-title; color: Theme.text; font-size: Theme.font-sm; overflow: elide; horizontal-stretch: 1; }
+                    IconButton { icon: "close"; control-size: ControlSize.xs; tooltip: @tr("Close"); accessible-label: @tr("Close"); clicked => { root.dismissed(); } }
                 }
-            }
-            Rectangle {
-                height: 40px;
-                background: remove-input.has-hover ? Theme.surface-hover : transparent;
-                border-radius: Theme.radius-sm;
-                Text { text: @tr("Remove from playlist"); color: Theme.error; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
-                remove-touch := FocusScope {
-                    width: 100%;
-                    height: 100%;
-                    focus-on-tab-navigation: true;
-                    accessible-role: button;
-                    accessible-label: @tr("Remove from playlist");
-                    key-pressed(event) => {
-                        if event.text == " " || event.text == "\n" { root.remove(); return accept; }
-                        if event.text == "Escape" { root.dismissed(); return accept; }
-                        return reject;
+                Rectangle {
+                    height: 40px;
+                    background: play-input.has-hover ? Theme.surface-hover : transparent;
+                    border-radius: Theme.radius-sm;
+                    Text { text: @tr("Play"); color: Theme.text; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
+                    play-touch := FocusScope {
+                        width: 100%;
+                        height: 100%;
+                        focus-on-tab-navigation: true;
+                        accessible-role: button;
+                        accessible-label: @tr("Play");
+                        key-pressed(event) => {
+                            if event.text == " " || event.text == "\n" { root.play(); return accept; }
+                            if event.text == "Escape" { root.dismissed(); return accept; }
+                            return reject;
+                        }
+                        play-input := TouchArea { width: 100%; height: 100%; clicked => { root.play(); } }
                     }
-                    remove-input := TouchArea { width: 100%; height: 100%; clicked => { root.remove(); } }
+                }
+                Rectangle {
+                    height: 40px;
+                    background: remove-input.has-hover ? Theme.surface-hover : transparent;
+                    border-radius: Theme.radius-sm;
+                    Text { text: @tr("Remove from playlist"); color: Theme.error; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
+                    remove-touch := FocusScope {
+                        width: 100%;
+                        height: 100%;
+                        focus-on-tab-navigation: true;
+                        accessible-role: button;
+                        accessible-label: @tr("Remove from playlist");
+                        key-pressed(event) => {
+                            if event.text == " " || event.text == "\n" { root.remove(); return accept; }
+                            if event.text == "Escape" { root.dismissed(); return accept; }
+                            return reject;
+                        }
+                        remove-input := TouchArea { width: 100%; height: 100%; clicked => { root.remove(); } }
+                    }
                 }
             }
         }

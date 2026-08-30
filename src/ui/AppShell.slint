@@ -224,8 +224,8 @@ export component AppShell {
             }
 
             if root.menu-index >= 0 : TrackMenu {
-                x: parent.width - self.width - Theme.spacing-lg;
-                y: parent.height - self.height - Theme.spacing-lg;
+                width: 100%;
+                height: 100%;
                 show: true;
                 track-title: PlayerState.playlist[root.menu-index].title == "" ? @tr("Unknown Title") : PlayerState.playlist[root.menu-index].title;
                 dismissed => { root.menu-index = -1; }

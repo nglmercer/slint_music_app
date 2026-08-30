@@ -119,19 +119,19 @@ export component PlayerView {
         // other element in the column.
         Rectangle {
             width: root.content-width;
-            height: 52px;
+            height: 56px;
             Rectangle {
                 x: (parent.width - self.width) / 2;
-                y: 0;
+                y: (parent.height - self.height) / 2;
                 width: min(root.volume-container-width, root.content-width - 2 * (Theme.control-md + Theme.spacing-lg));
                 height: 48px;
                 background: Theme.surface-raised.with-alpha(0.96);
-                border-radius: Theme.radius-round;
+                border-radius: Theme.radius-md;
                 border-width: 1px;
                 border-color: Theme.border.with-alpha(0.9);
-                drop-shadow-blur: 18px;
-                drop-shadow-color: Theme.shadow.with-alpha(0.45);
-                drop-shadow-offset-y: 6px;
+                drop-shadow-blur: 16px;
+                drop-shadow-color: Theme.shadow.with-alpha(0.40);
+                drop-shadow-offset-y: 4px;
                 VolumeControl {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
