@@ -10,6 +10,8 @@ export component SearchField {
     height: Theme.control-height;
 
     Rectangle {
+        width: 100%;
+        height: 100%;
         background: search-input.has-focus ? Theme.surface-raised : Theme.surface-soft;
         border-radius: Theme.radius-lg;
         border-width: search-input.has-focus ? 2px : 1px;
@@ -20,10 +22,12 @@ export component SearchField {
         animate background { duration: 140ms; }
 
         HorizontalLayout {
+            width: 100%;
+            height: 100%;
             padding-left: Theme.spacing-md;
             padding-right: Theme.spacing-sm;
             spacing: Theme.spacing-sm;
-            alignment: center;
+            alignment: stretch;
 
             SvgIcon {
                 icon: "search";

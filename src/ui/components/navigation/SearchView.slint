@@ -77,7 +77,9 @@ export component SearchView {
                     border-color: Theme.border;
                     clip: true;
                     ListView {
+                        width: 100%;
                         for song[index] in root.search-results : SongItem {
+                            width: 100%;
                             index: song.index;
                             title: song.title;
                             artist: song.artist;

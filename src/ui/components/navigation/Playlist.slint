@@ -105,7 +105,9 @@ export component Playlist {
 
             if root.songs.length > 0 : ListView {
                 vertical-stretch: 1;
+                width: 100%;
                 for song[index] in root.songs : SongItem {
+                    width: 100%;
                     index: index;
                     title: song.title;
                     artist: song.artist;
@@ -220,7 +222,9 @@ export component Playlist {
 
                 if root.songs.length > 0 : ListView {
                     vertical-stretch: 1;
+                    width: 100%;
                     for song[index] in root.songs : SongItem {
+                        width: 100%;
                         index: index;
                         title: song.title;
                         artist: song.artist;
