@@ -29,8 +29,9 @@ export component IconButton {
     property <color> fill: root.disabled ? Theme.surface-raised :
         root.variant == ButtonVariant.primary ? Theme.accent :
         root.variant == ButtonVariant.danger ? Theme.error.with-alpha(0.12) :
-        root.active || root.hovered ? Theme.surface-hover :
-        root.variant == ButtonVariant.secondary ? Theme.surface : transparent;
+        root.active ? Theme.accent-muted :
+        root.hovered ? Theme.surface-hover :
+        root.variant == ButtonVariant.secondary ? Theme.surface-raised : transparent;
 
     min-width: root.size;
     min-height: root.size;
@@ -40,9 +41,11 @@ export component IconButton {
         height: root.size;
         border-radius: root.size / 2;
         background: root.fill;
-        border-width: focus-scope.has-focus ? 2px : 0px;
-        border-color: Theme.focus-ring;
+        border-width: focus-scope.has-focus ? 2px : root.variant == ButtonVariant.secondary ? 1px : 0px;
+        border-color: focus-scope.has-focus ? Theme.focus-ring : Theme.border;
         opacity: root.disabled ? 0.65 : 1;
+        drop-shadow-blur: root.variant == ButtonVariant.primary ? 22px : 0px;
+        drop-shadow-color: Theme.accent-muted;
 
         animate background { duration: 140ms; easing: ease-in-out; }
         animate border-width { duration: 100ms; easing: ease-out; }

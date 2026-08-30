@@ -13,18 +13,20 @@ export component EmptyState {
         height: 100%;
         alignment: center;
         cross-axis-alignment: center;
-        spacing: Theme.spacing-md;
+        spacing: Theme.spacing-sm;
         padding: Theme.spacing-xl;
 
         Rectangle {
-            width: 72px;
-            height: 72px;
-            background: Theme.surface-raised;
+            width: 84px;
+            height: 84px;
+            background: @radial-gradient(circle, Theme.accent-muted 0%, Theme.surface-raised 72%);
             border-radius: Theme.radius-round;
+            border-width: 1px;
+            border-color: Theme.accent.with-alpha(0.25);
 
             SvgIcon {
                 icon: root.icon;
-                size: 34px;
+                size: 36px;
                 color: Theme.accent;
             }
         }
@@ -32,15 +34,15 @@ export component EmptyState {
         Text {
             text: root.title;
             color: Theme.text;
-            font-size: Theme.font-lg;
-            font-weight: 700;
+            font-size: Theme.font-xl;
+            font-weight: 750;
             horizontal-alignment: center;
         }
 
         if root.description != "" : Text {
             text: root.description;
             width: 100%;
-            max-width: 420px;
+            max-width: 380px;
             color: Theme.text-secondary;
             font-size: Theme.font-md;
             horizontal-alignment: center;
@@ -48,10 +50,12 @@ export component EmptyState {
         }
 
         if root.action-text != "" : Rectangle {
-            width: action-label.width + 48px;
+            width: action-label.width + 52px;
             height: Theme.button-height;
             background: action-input.has-hover ? Theme.accent-hover : Theme.accent;
-            border-radius: Theme.radius-md;
+            border-radius: Theme.radius-round;
+            drop-shadow-blur: 18px;
+            drop-shadow-color: Theme.accent-muted;
             border-width: action-touch.has-focus ? 2px : 0px;
             border-color: Theme.focus-ring;
 

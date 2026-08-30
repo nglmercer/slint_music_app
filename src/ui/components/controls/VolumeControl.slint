@@ -20,7 +20,7 @@ export component VolumeControl {
     property <float> display-volume: root.is-muted ? 0 : root.volume;
     
     width: root.show-slider ? 40px + root.slider-width + 40px : 40px;
-    height: 40px;
+    height: 44px;
     
     HorizontalLayout {
         spacing: Theme.spacing-sm;
@@ -29,7 +29,7 @@ export component VolumeControl {
         // Volume button.
         IconButton {
             icon: root.volume-icon;
-            size: 36px;
+            size: 40px;
             icon-size: 18px;
             tooltip: root.is-muted ? @tr("Unmute") : @tr("Mute");
             accessible-label: root.is-muted ? @tr("Unmute") : @tr("Mute");
@@ -51,7 +51,7 @@ export component VolumeControl {
                 width: parent.width;
                 height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
                 y: (parent.height - self.height) / 2;
-                background: Theme.surface-raised;
+                background: Theme.border-strong;
                 border-radius: root.bar-height / 2;
                 animate height { duration: 150ms; easing: ease-out; }
                 
@@ -70,10 +70,12 @@ export component VolumeControl {
             if root.is-hovering || root.is-seeking : Rectangle {
                 x: (parent.width * max(0, min(1, root.display-volume))) - self.width / 2;
                 y: (parent.height - self.height) / 2;
-                width: 12px;
-                height: 12px;
-                background: Theme.on-accent;
-                border-radius: 6px;
+                width: 13px;
+                height: 13px;
+                background: Theme.text;
+                border-radius: 7px;
+                border-width: 2px;
+                border-color: Theme.accent;
                 drop-shadow-blur: 4px;
                 drop-shadow-color: Theme.shadow;
             }
@@ -137,8 +139,9 @@ export component VolumeControl {
         // Volume percentage.
         if root.show-slider : Text {
             text: round(root.display-volume * 100) + "%";
-            font-size: Theme.font-sm;
-            color: Theme.text-secondary;
+            font-size: Theme.font-xs;
+            font-weight: 600;
+            color: Theme.text-muted;
             min-width: 40px;
         }
     }

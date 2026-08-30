@@ -16,6 +16,15 @@ export component Playlist {
     callback clear-playlist();
     callback track-options(int);
 
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.surface-soft;
+        border-radius: root.show-header ? Theme.radius-lg : 0px;
+        border-width: root.show-header ? 1px : 0px;
+        border-color: Theme.border;
+        clip: true;
+
     VerticalLayout {
         width: 100%;
         height: 100%;
@@ -24,10 +33,10 @@ export component Playlist {
         if root.show-header : VerticalLayout {
             spacing: 0px;
             HorizontalLayout {
-                padding-left: Theme.spacing-md;
+                padding-left: Theme.spacing-lg;
                 padding-right: Theme.spacing-md;
-                padding-top: Theme.spacing-md;
-                padding-bottom: Theme.spacing-md;
+                padding-top: 18px;
+                padding-bottom: 18px;
                 spacing: Theme.spacing-sm;
                 alignment: space-between;
 
@@ -36,8 +45,8 @@ export component Playlist {
                     Text {
                         text: root.title;
                         color: Theme.text;
-                        font-size: Theme.font-lg;
-                        font-weight: 700;
+                        font-size: Theme.font-xl;
+                        font-weight: 750;
                         vertical-alignment: center;
                     }
                     Text {
@@ -70,7 +79,7 @@ export component Playlist {
                     }
                 }
             }
-            Rectangle { height: 1px; background: Theme.border; }
+            Rectangle { height: 1px; background: Theme.border.with-alpha(0.8); }
         }
 
         if root.songs.length > 0 : ListView {
@@ -96,5 +105,6 @@ export component Playlist {
             action-text: @tr("Add Music");
             action => { root.add-song(@tr("Select a Folder")); }
         }
+    }
     }
 }

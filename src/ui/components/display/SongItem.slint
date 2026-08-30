@@ -19,7 +19,7 @@ export component SongItem {
 
     property <bool> hovered: row-input.has-hover;
 
-    min-height: 68px;
+    min-height: 76px;
 
     pure function format-duration(seconds: int) -> string {
         return floor(max(0, seconds) / 60) + ":" +
@@ -28,10 +28,11 @@ export component SongItem {
     }
 
     Rectangle {
-        background: root.is-selected ? Theme.selection : root.hovered ? Theme.surface-hover : transparent;
+        background: root.is-selected ? Theme.selection : root.hovered ? Theme.surface-raised : transparent;
         border-radius: Theme.radius-md;
-        border-width: row-touch.has-focus ? 2px : 0px;
-        border-color: Theme.focus-ring;
+        border-width: row-touch.has-focus ? 2px : root.is-selected ? 1px : 0px;
+        border-color: row-touch.has-focus ? Theme.focus-ring : Theme.accent.with-alpha(0.25);
+        animate background { duration: 120ms; }
 
         row-touch := FocusScope {
             focus-on-tab-navigation: true;
@@ -53,13 +54,13 @@ export component SongItem {
         HorizontalLayout {
             padding-left: Theme.spacing-md;
             padding-right: Theme.spacing-sm;
-            padding-top: Theme.spacing-sm;
-            padding-bottom: Theme.spacing-sm;
-            spacing: Theme.spacing-sm;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 12px;
             alignment: center;
 
             Rectangle {
-                width: 24px;
+                width: 22px;
                 if root.is-playing : SvgIcon { icon: "music"; size: 16px; color: Theme.accent; }
                 if !root.is-playing && root.show-index : Text {
                     text: root.index + 1;
@@ -71,10 +72,12 @@ export component SongItem {
             }
 
             if root.show-album-art : Rectangle {
-                width: 48px;
-                height: 48px;
+                width: 52px;
+                height: 52px;
                 background: Theme.surface-raised;
-                border-radius: Theme.radius-sm;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.border;
                 clip: true;
                 if root.cover-image.width > 0 && root.cover-image.height > 0 : Image {
                     width: 100%;
@@ -96,7 +99,7 @@ export component SongItem {
                     text: root.title == "" ? @tr("Unknown Title") : root.title;
                     color: root.is-playing ? Theme.accent : Theme.text;
                     font-size: Theme.font-md;
-                    font-weight: root.is-playing ? 700 : 500;
+                    font-weight: root.is-playing ? 700 : 550;
                     overflow: elide;
                 }
                 Text {

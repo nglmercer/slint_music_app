@@ -5,7 +5,7 @@ export component ProgressBar {
     // Properties.
     in-out property <float> progress: 0.0; // Range: 0.0 to 1.0.
     in property <bool> is-seekable: true;
-    in property <length> bar-height: 6px;
+    in property <length> bar-height: 5px;
     in property <color> track-color: Theme.surface-raised;
     in property <color> fill-color: Theme.accent;
     in property <bool> show-thumb: true;
@@ -17,11 +17,11 @@ export component ProgressBar {
     property <bool> is-hovering: false;
     property <bool> is-seeking: false;
     
-    min-height: root.bar-height + 10px;
+    min-height: root.bar-height + 16px;
     
         // Container.
     Rectangle {
-        height: root.bar-height + 10px;
+        height: root.bar-height + 16px;
         border-width: progress-focus.has-focus ? 2px : 0px;
         border-color: Theme.focus-ring;
         border-radius: Theme.radius-sm;
@@ -29,7 +29,7 @@ export component ProgressBar {
         // Track background.
         track := Rectangle {
             width: 100%;
-            height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
+            height: root.is-hovering ? root.bar-height + 3px : root.bar-height;
             y: (parent.height - self.height) / 2;
             background: root.track-color;
             border-radius: root.bar-height / 2;
@@ -48,9 +48,11 @@ export component ProgressBar {
                 if root.show-thumb : Rectangle {
                     x: parent.width - self.width / 2;
                     y: (parent.height - self.height) / 2;
-                    width: root.is-hovering || root.is-seeking ? 14px : 0px;
+                    width: root.is-hovering || root.is-seeking ? 15px : 0px;
                     height: self.width;
-                    background: Theme.on-accent;
+                    background: Theme.text;
+                    border-width: 3px;
+                    border-color: Theme.accent;
                     border-radius: self.width / 2;
                     drop-shadow-blur: 6px;
                     drop-shadow-color: Theme.shadow;

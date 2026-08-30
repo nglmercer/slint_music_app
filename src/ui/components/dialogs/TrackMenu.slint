@@ -9,17 +9,17 @@ export component TrackMenu {
     callback dismissed();
 
     if root.show : Rectangle {
-        width: 240px;
-        height: 148px;
+        width: 260px;
+        height: 158px;
         background: Theme.surface-raised;
-        border-radius: Theme.radius-md;
+        border-radius: Theme.radius-lg;
         border-width: 1px;
         border-color: Theme.border-strong;
-        drop-shadow-blur: 20px;
+        drop-shadow-blur: 32px;
         drop-shadow-color: Theme.shadow;
 
         VerticalLayout {
-            padding: Theme.spacing-sm;
+            padding: 10px;
             spacing: Theme.spacing-xs;
             HorizontalLayout {
                 padding-left: Theme.spacing-sm;
@@ -30,6 +30,7 @@ export component TrackMenu {
             Rectangle {
                 height: 40px;
                 background: play-input.has-hover ? Theme.surface-hover : transparent;
+                border-radius: Theme.radius-sm;
                 Text { text: @tr("Play"); color: Theme.text; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
                 play-touch := FocusScope {
                     focus-on-tab-navigation: true;
@@ -46,6 +47,7 @@ export component TrackMenu {
             Rectangle {
                 height: 40px;
                 background: remove-input.has-hover ? Theme.surface-hover : transparent;
+                border-radius: Theme.radius-sm;
                 Text { text: @tr("Remove from playlist"); color: Theme.error; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
                 remove-touch := FocusScope {
                     focus-on-tab-navigation: true;

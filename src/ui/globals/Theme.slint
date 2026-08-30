@@ -1,27 +1,28 @@
 // Semantic design tokens shared by every view and reusable component.
 export global Theme {
     // Surfaces
-    in-out property <color> background: #0f0f23;
-    in-out property <color> surface: #1a1a2e;
-    in-out property <color> surface-raised: #252538;
-    in-out property <color> surface-hover: #2d2d44;
+    in-out property <color> background: #0a0b10;
+    in-out property <color> surface: #11131a;
+    in-out property <color> surface-raised: #191c25;
+    in-out property <color> surface-hover: #222633;
+    in-out property <color> surface-soft: #141720;
 
     // Borders and text
-    in-out property <color> border: #2d2d44;
-    in-out property <color> border-strong: #4a4a66;
-    in-out property <color> text: #ffffff;
-    in-out property <color> text-secondary: #a0a0b8;
-    in-out property <color> text-muted: #81819d;
-    in-out property <color> text-disabled: #5a5a75;
+    in-out property <color> border: #242833;
+    in-out property <color> border-strong: #363c4b;
+    in-out property <color> text: #f7f8fc;
+    in-out property <color> text-secondary: #a8afbf;
+    in-out property <color> text-muted: #737b8f;
+    in-out property <color> text-disabled: #4f5667;
 
     // Accent family. Bootstrap applies all of these together so controls do
     // not retain stale purple selection or focus colors.
-    in-out property <color> accent: #6366f1;
-    in-out property <color> accent-hover: #4f46e5;
-    in-out property <color> accent-muted: #6366f140;
+    in-out property <color> accent: #8b5cf6;
+    in-out property <color> accent-hover: #a78bfa;
+    in-out property <color> accent-muted: #8b5cf62b;
     in-out property <color> on-accent: white;
-    in-out property <color> focus-ring: #818cf8;
-    in-out property <color> selection: #6366f140;
+    in-out property <color> focus-ring: #c4b5fd;
+    in-out property <color> selection: #8b5cf62e;
     in-out property <color> preset-purple: #6366f1;
     in-out property <color> preset-pink: #ec4899;
     in-out property <color> preset-green: #10b981;
@@ -30,8 +31,8 @@ export global Theme {
     in-out property <color> success: #10b981;
     in-out property <color> warning: #f59e0b;
     in-out property <color> error: #ef4444;
-    in-out property <color> overlay: #00000080;
-    in-out property <color> shadow: #00000060;
+    in-out property <color> overlay: #05060bb8;
+    in-out property <color> shadow: #000000a0;
 
     // Spacing
     in-out property <length> spacing-xs: 4px;
@@ -42,20 +43,20 @@ export global Theme {
     in-out property <length> spacing-2xl: 48px;
 
     // Layout
-    in-out property <length> header-height: 64px;
+    in-out property <length> header-height: 72px;
     in-out property <length> content-max-width: 1120px;
     in-out property <length> content-wide-width: 960px;
     in-out property <length> content-readable-width: 760px;
     in-out property <length> player-content-width: 560px;
-    in-out property <length> sidebar-width: 360px;
-    in-out property <length> control-height: 48px;
-    in-out property <length> button-height: 42px;
+    in-out property <length> sidebar-width: 390px;
+    in-out property <length> control-height: 52px;
+    in-out property <length> button-height: 44px;
 
     // Radius
-    in-out property <length> radius-sm: 6px;
-    in-out property <length> radius-md: 12px;
-    in-out property <length> radius-lg: 20px;
-    in-out property <length> radius-xl: 30px;
+    in-out property <length> radius-sm: 8px;
+    in-out property <length> radius-md: 14px;
+    in-out property <length> radius-lg: 22px;
+    in-out property <length> radius-xl: 32px;
     in-out property <length> radius-round: 999px;
 
     // Typography
@@ -63,7 +64,7 @@ export global Theme {
     in-out property <length> font-sm: 13px;
     in-out property <length> font-md: 15px;
     in-out property <length> font-lg: 18px;
-    in-out property <length> font-xl: 24px;
-    in-out property <length> font-2xl: 32px;
-    in-out property <length> font-3xl: 40px;
+    in-out property <length> font-xl: 25px;
+    in-out property <length> font-2xl: 34px;
+    in-out property <length> font-3xl: 44px;
 }

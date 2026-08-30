@@ -24,8 +24,9 @@ export component TimeDisplay {
         // Current time.
         Text {
             text: root.format-time(root.current-seconds);
-            font-size: Theme.font-sm;
-            color: Theme.text-secondary;
+            font-size: Theme.font-xs;
+            font-weight: 600;
+            color: Theme.text-muted;
             min-width: 45px;
         }
         
@@ -34,8 +35,9 @@ export component TimeDisplay {
             text: root.show-remaining ? 
                   "-" + root.format-time(root.remaining) :
                   root.format-time(root.total-seconds);
-            font-size: Theme.font-sm;
-            color: Theme.text-secondary;
+            font-size: Theme.font-xs;
+            font-weight: 600;
+            color: Theme.text-muted;
             horizontal-alignment: right;
             min-width: 45px;
         }

@@ -29,8 +29,10 @@ export component AppShell {
         }
 
         if AppState.error-code != AppError.none : Rectangle {
-            min-height: 42px;
+            min-height: 44px;
             background: Theme.error.with-alpha(0.14);
+            border-width: 1px;
+            border-color: Theme.error.with-alpha(0.30);
             HorizontalLayout {
                 padding-left: Theme.spacing-md;
                 padding-right: Theme.spacing-sm;
@@ -53,9 +55,10 @@ export component AppShell {
         }
 
         if AppState.is-scanning : Rectangle {
-            min-height: 36px;
+            min-height: 38px;
             background: Theme.accent-muted;
-            Text { text: @tr("Scanning music…") + " (" + AppState.scanned-track-count + ")"; color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
+            Rectangle { width: 6px; height: 6px; x: parent.width / 2 - 92px; border-radius: 3px; background: Theme.accent; }
+            Text { text: @tr("Scanning music…") + "  " + AppState.scanned-track-count; color: Theme.text; font-size: Theme.font-sm; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
         }
 
         Rectangle {
@@ -79,7 +82,7 @@ export component AppShell {
                     x: parent.width - Theme.sidebar-width;
                     width: Theme.sidebar-width;
                     height: 100%;
-                    background: Theme.surface;
+                    background: Theme.surface-soft;
                     border-width: 1px;
                     border-color: Theme.border;
                     Playlist {
@@ -100,6 +103,8 @@ export component AppShell {
                 padding-left: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
                 padding-right: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
                 alignment: center;
+                padding-top: Theme.spacing-xl;
+                padding-bottom: Theme.spacing-xl;
 
                 Playlist {
                     width: 100%;

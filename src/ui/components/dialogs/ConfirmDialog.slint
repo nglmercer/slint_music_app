@@ -16,18 +16,18 @@ export component ConfirmDialog {
 
         Rectangle {
             width: min(parent.width - 40px, 460px);
-            height: 220px;
-            background: Theme.surface;
-            border-radius: Theme.radius-lg;
+            height: 236px;
+            background: Theme.surface-raised;
+            border-radius: Theme.radius-xl;
             border-width: 1px;
             border-color: Theme.border-strong;
-            drop-shadow-blur: 30px;
+            drop-shadow-blur: 48px;
             drop-shadow-color: Theme.shadow;
 
             VerticalLayout {
-                padding: Theme.spacing-lg;
+                padding: Theme.spacing-xl;
                 spacing: Theme.spacing-md;
-                Text { text: root.title; color: Theme.text; font-size: Theme.font-xl; font-weight: 700; }
+                Text { text: root.title; color: Theme.text; font-size: Theme.font-xl; font-weight: 750; }
                 Text { text: root.message; color: Theme.text-secondary; font-size: Theme.font-md; wrap: word-wrap; vertical-stretch: 1; }
                 HorizontalLayout {
                     alignment: end;
@@ -36,7 +36,9 @@ export component ConfirmDialog {
                         width: cancel-label.width + 32px;
                         height: 40px;
                         background: cancel-input.has-hover ? Theme.surface-hover : Theme.surface-raised;
-                        border-radius: Theme.radius-md;
+                        border-radius: Theme.radius-round;
+                        border-width: 1px;
+                        border-color: Theme.border;
                         Text { text: @tr("Cancel"); color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
                         cancel-touch := FocusScope {
                             focus-on-tab-navigation: true;
@@ -50,8 +52,8 @@ export component ConfirmDialog {
                     Rectangle {
                         width: clear-label.width + 32px;
                         height: 40px;
-                        background: Theme.error;
-                        border-radius: Theme.radius-md;
+                        background: clear-input.has-hover ? Theme.error.brighter(0.08) : Theme.error;
+                        border-radius: Theme.radius-round;
                         Text { text: root.confirm-text; color: Theme.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                         clear-touch := FocusScope {
                             focus-on-tab-navigation: true;

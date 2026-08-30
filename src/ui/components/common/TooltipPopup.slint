@@ -9,15 +9,15 @@ export component TooltipPopup {
         close-policy: close-on-click;
         x: root.absolute-position.x + (root.width - self.width) / 2;
         y: root.absolute-position.y - self.height - Theme.spacing-sm;
-        width: tooltip-text.width + Theme.spacing-md;
+        width: tooltip-text.width + Theme.spacing-lg;
         height: tooltip-text.height + Theme.spacing-sm;
 
         Rectangle {
-            background: Theme.surface-raised;
+            background: #292e3b;
             border-width: 1px;
             border-color: Theme.border-strong;
-            border-radius: Theme.radius-sm;
-            drop-shadow-blur: 8px;
+            border-radius: Theme.radius-md;
+            drop-shadow-blur: 14px;
             drop-shadow-color: Theme.shadow;
 
             tooltip-text := Text {

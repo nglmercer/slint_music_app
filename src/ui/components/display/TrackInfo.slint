@@ -12,13 +12,13 @@ export component TrackInfo {
     callback artist-clicked();
 
     VerticalLayout {
-        spacing: Theme.spacing-xs;
+        spacing: 6px;
         alignment: center;
 
         Text {
             text: root.title == "" ? @tr("No track selected") : root.title;
             font-size: root.title-size;
-            font-weight: 800;
+            font-weight: 750;
             color: Theme.text;
             horizontal-alignment: center;
             overflow: elide;
@@ -27,7 +27,7 @@ export component TrackInfo {
         Text {
             text: root.artist == "" ? @tr("Unknown Artist") : root.artist;
             font-size: root.artist-size;
-            color: Theme.text-secondary;
+            color: root.artist == "" ? Theme.text-muted : Theme.accent-hover;
             horizontal-alignment: center;
             overflow: elide;
         }
@@ -36,6 +36,7 @@ export component TrackInfo {
             text: root.album == "" ? @tr("Unknown Album") : root.album;
             font-size: root.album-size;
             color: Theme.text-muted;
+            font-weight: 500;
             horizontal-alignment: center;
             overflow: elide;
         }

@@ -15,11 +15,11 @@ export component LanguageSelector {
             min-width: 105px;
             preferred-width: 116px;
             horizontal-stretch: 1;
-            height: 48px;
-            background: selected == Language.system ? Theme.accent-muted : Theme.surface;
+            height: 54px;
+            background: selected == Language.system ? Theme.accent-muted : Theme.surface-raised;
             border-radius: Theme.radius-md;
-            border-width: system-touch.has-focus ? 2px : selected == Language.system ? 1px : 0px;
-            border-color: Theme.accent;
+            border-width: system-touch.has-focus ? 2px : 1px;
+            border-color: selected == Language.system ? Theme.accent : Theme.border;
             Text { text: @tr("System"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
             if selected == Language.system : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
             system-touch := FocusScope {
@@ -35,11 +35,11 @@ export component LanguageSelector {
             min-width: 105px;
             preferred-width: 116px;
             horizontal-stretch: 1;
-            height: 48px;
-            background: selected == Language.en ? Theme.accent-muted : Theme.surface;
+            height: 54px;
+            background: selected == Language.en ? Theme.accent-muted : Theme.surface-raised;
             border-radius: Theme.radius-md;
-            border-width: english-touch.has-focus ? 2px : selected == Language.en ? 1px : 0px;
-            border-color: Theme.accent;
+            border-width: english-touch.has-focus ? 2px : 1px;
+            border-color: selected == Language.en ? Theme.accent : Theme.border;
             Text { text: @tr("English"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
             if selected == Language.en : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
             english-touch := FocusScope {
@@ -55,11 +55,11 @@ export component LanguageSelector {
             min-width: 105px;
             preferred-width: 116px;
             horizontal-stretch: 1;
-            height: 48px;
-            background: selected == Language.es ? Theme.accent-muted : Theme.surface;
+            height: 54px;
+            background: selected == Language.es ? Theme.accent-muted : Theme.surface-raised;
             border-radius: Theme.radius-md;
-            border-width: spanish-touch.has-focus ? 2px : selected == Language.es ? 1px : 0px;
-            border-color: Theme.accent;
+            border-width: spanish-touch.has-focus ? 2px : 1px;
+            border-color: selected == Language.es ? Theme.accent : Theme.border;
             Text { text: @tr("Spanish"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
             if selected == Language.es : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
             spanish-touch := FocusScope {

@@ -25,7 +25,9 @@ export component SearchView {
             width: 100%;
             height: 100%;
             max-width: Theme.content-wide-width;
-            spacing: Theme.spacing-lg;
+            spacing: Theme.spacing-md;
+            padding-top: Theme.spacing-xl;
+            padding-bottom: Theme.spacing-lg;
 
             SearchField {
                 width: 100%;
@@ -57,23 +59,30 @@ export component SearchView {
 
             if root.search-results.length > 0 : VerticalLayout {
                 vertical-stretch: 1;
-                spacing: Theme.spacing-sm;
+                spacing: Theme.spacing-md;
                 Text {
                     text: @tr("Results") + " (" + root.search-results.length + ")";
                     color: Theme.text;
-                    font-size: Theme.font-lg;
-                    font-weight: 700;
+                    font-size: Theme.font-xl;
+                    font-weight: 750;
                 }
-                ListView {
+                Rectangle {
                     vertical-stretch: 1;
-                    for song[index] in root.search-results : SongItem {
-                        index: song.index;
-                        title: song.title;
-                        artist: song.artist;
-                        duration: song.duration;
-                        show-options: false;
-                        cover-image: song.cover-image;
-                        clicked => { root.result-clicked(song.index); }
+                    background: Theme.surface-soft;
+                    border-radius: Theme.radius-lg;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    clip: true;
+                    ListView {
+                        for song[index] in root.search-results : SongItem {
+                            index: song.index;
+                            title: song.title;
+                            artist: song.artist;
+                            duration: song.duration;
+                            show-options: false;
+                            cover-image: song.cover-image;
+                            clicked => { root.result-clicked(song.index); }
+                        }
                     }
                 }
             }
