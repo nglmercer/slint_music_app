@@ -13,9 +13,11 @@ export component ProgressBar {
     // Callback.
     callback seek(float);
     
-    // Internal state.
-    property <bool> is-hovering: false;
-    property <bool> is-seeking: false;
+    // Internal state. `has-hover` is authoritative: driving this from
+    // pointer-event alone left the bar stuck in its hovered (thicker, thumb
+    // visible) state after the pointer moved away.
+    property <bool> is-hovering: touch.has-hover;
+    property <bool> is-seeking: touch.pressed;
     
     min-height: root.bar-height + 16px;
     
@@ -91,17 +93,7 @@ export component ProgressBar {
 
                 moved => {
                     if self.pressed && root.is-seekable {
-                        root.is-seeking = true;
                         root.seek(clamp(self.mouse-x / self.width, 0, 1));
-                    }
-                }
-
-                pointer-event(event) => {
-                    if event.kind == PointerEventKind.move {
-                        root.is-hovering = true;
-                    } else if event.kind == PointerEventKind.cancel {
-                        root.is-hovering = false;
-                        root.is-seeking = false;
                     }
                 }
             }

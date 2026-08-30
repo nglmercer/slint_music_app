@@ -54,8 +54,20 @@ msgid "Dismiss"
 msgstr "Descartar"
 
 msgctxt "AppShell"
+msgid "Library is up to date"
+msgstr "La biblioteca está al día"
+
+msgctxt "AppShell"
+msgid "Library updated: {} added, {} removed"
+msgstr "Biblioteca actualizada: {} añadidas, {} eliminadas"
+
+msgctxt "AppShell"
 msgid "Scanning music…"
 msgstr "Buscando música…"
+
+msgctxt "AppShell"
+msgid "Select a Folder"
+msgstr "Seleccionar una carpeta"
 
 msgctxt "AppShell"
 msgid "This will remove all songs from the current playlist. Your music files will not be deleted."
@@ -128,6 +140,58 @@ msgstr "Tu biblioteca musical completa aparecerá aquí."
 msgctxt "MainWindow"
 msgid "Slint Music Player"
 msgstr "Reproductor de música Slint"
+
+msgctxt "MusicFolders"
+msgid "Add folder"
+msgstr "Añadir carpeta"
+
+msgctxt "MusicFolders"
+msgid "Music folders"
+msgstr "Carpetas de música"
+
+msgctxt "MusicFolders"
+msgid "No folders yet. Add one to build your library."
+msgstr "Aún no hay carpetas. Añade una para crear tu biblioteca."
+
+msgctxt "MusicFolders"
+msgid "Refresh now"
+msgstr "Actualizar ahora"
+
+msgctxt "MusicFolders"
+msgid "Stop watching this folder"
+msgstr "Dejar de vigilar esta carpeta"
+
+msgctxt "MusicFolders"
+msgid "Unavailable — its tracks were kept"
+msgstr "No disponible: se conservaron sus canciones"
+
+msgctxt "MusicFolders"
+msgid "Watched folders are rescanned when the app starts, so tracks you add or delete are picked up on their own."
+msgstr "Las carpetas vigiladas se vuelven a analizar al iniciar la aplicación, así que las canciones que añadas o elimines se detectan solas."
+
+msgctxt "MusicFolders"
+msgid "tracks"
+msgstr "canciones"
+
+msgctxt "MusicSourcesDialog"
+msgid "Add your music"
+msgstr "Añade tu música"
+
+msgctxt "MusicSourcesDialog"
+msgid "Choose folder…"
+msgstr "Elegir carpeta…"
+
+msgctxt "MusicSourcesDialog"
+msgid "No music was found in the usual places. Choose a folder to add it to your library — it stays watched, so new files show up on their own."
+msgstr "No se encontró música en los sitios habituales. Elige una carpeta para añadirla a tu biblioteca: quedará vigilada, así que los archivos nuevos aparecerán solos."
+
+msgctxt "MusicSourcesDialog"
+msgid "Not now"
+msgstr "Ahora no"
+
+msgctxt "MusicSourcesDialog"
+msgid "These folders on this computer contain music. Pick one to add it to your library — it stays watched, so new files show up on their own."
+msgstr "Estas carpetas de este equipo contienen música. Elige una para añadirla a tu biblioteca: quedará vigilada, así que los archivos nuevos aparecerán solos."
 
 msgctxt "PlaybackControls"
 msgid "Next"

@@ -39,6 +39,17 @@ export enum ScanState {
     error,
 }
 
+/// One music folder the library watches, as shown in Settings.
+export struct LibraryFolder {
+    path: string,
+    // Trailing path component, used as the human-readable label.
+    name: string,
+    track-count: int,
+    // A folder that could not be read on the last refresh (unplugged drive,
+    // unmounted share). Its tracks are kept rather than removed.
+    missing: bool,
+}
+
 export global AppState {
     in-out property <AppView> current-view: AppView.player;
     in-out property <string> search-query: "";
@@ -51,9 +62,29 @@ export global AppState {
     in-out property <Accent> accent: Accent.purple;
     in-out property <Language> language: Language.system;
 
+    // --- Music folders ---
+    in-out property <[LibraryFolder]> library-folders: [];
+    // Result summary of the last refresh, shown as a transient banner.
+    in-out property <int> last-added-count: 0;
+    in-out property <int> last-removed-count: 0;
+    in-out property <bool> show-scan-summary: false;
+
+    // --- First-run folder prompt ---
+    in-out property <bool> show-music-sources: false;
+    in-out property <[LibraryFolder]> suggested-folders: [];
+
     callback change-view(AppView);
     callback search(string);
     callback accent-changed(string);
     callback language-changed(string);
     callback dismiss-error();
+
+    /// Re-walk every stored folder to pick up added and deleted files.
+    callback refresh-library();
+    /// Add a folder by path, skipping the file picker (used by the first-run
+    /// prompt, whose paths are already known).
+    callback add-folder-path(string);
+    callback remove-folder(string);
+    callback dismiss-music-sources();
+    callback dismiss-scan-summary();
 }

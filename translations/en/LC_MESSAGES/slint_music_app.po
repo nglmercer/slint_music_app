@@ -54,8 +54,20 @@ msgid "Dismiss"
 msgstr "Dismiss"
 
 msgctxt "AppShell"
+msgid "Library is up to date"
+msgstr "Library is up to date"
+
+msgctxt "AppShell"
+msgid "Library updated: {} added, {} removed"
+msgstr "Library updated: {} added, {} removed"
+
+msgctxt "AppShell"
 msgid "Scanning music…"
 msgstr "Scanning music…"
+
+msgctxt "AppShell"
+msgid "Select a Folder"
+msgstr "Select a Folder"
 
 msgctxt "AppShell"
 msgid "This will remove all songs from the current playlist. Your music files will not be deleted."
@@ -128,6 +140,58 @@ msgstr "Your full music library will appear here."
 msgctxt "MainWindow"
 msgid "Slint Music Player"
 msgstr "Slint Music Player"
+
+msgctxt "MusicFolders"
+msgid "Add folder"
+msgstr "Add folder"
+
+msgctxt "MusicFolders"
+msgid "Music folders"
+msgstr "Music folders"
+
+msgctxt "MusicFolders"
+msgid "No folders yet. Add one to build your library."
+msgstr "No folders yet. Add one to build your library."
+
+msgctxt "MusicFolders"
+msgid "Refresh now"
+msgstr "Refresh now"
+
+msgctxt "MusicFolders"
+msgid "Stop watching this folder"
+msgstr "Stop watching this folder"
+
+msgctxt "MusicFolders"
+msgid "Unavailable — its tracks were kept"
+msgstr "Unavailable — its tracks were kept"
+
+msgctxt "MusicFolders"
+msgid "Watched folders are rescanned when the app starts, so tracks you add or delete are picked up on their own."
+msgstr "Watched folders are rescanned when the app starts, so tracks you add or delete are picked up on their own."
+
+msgctxt "MusicFolders"
+msgid "tracks"
+msgstr "tracks"
+
+msgctxt "MusicSourcesDialog"
+msgid "Add your music"
+msgstr "Add your music"
+
+msgctxt "MusicSourcesDialog"
+msgid "Choose folder…"
+msgstr "Choose folder…"
+
+msgctxt "MusicSourcesDialog"
+msgid "No music was found in the usual places. Choose a folder to add it to your library — it stays watched, so new files show up on their own."
+msgstr "No music was found in the usual places. Choose a folder to add it to your library — it stays watched, so new files show up on their own."
+
+msgctxt "MusicSourcesDialog"
+msgid "Not now"
+msgstr "Not now"
+
+msgctxt "MusicSourcesDialog"
+msgid "These folders on this computer contain music. Pick one to add it to your library — it stays watched, so new files show up on their own."
+msgstr "These folders on this computer contain music. Pick one to add it to your library — it stays watched, so new files show up on their own."
 
 msgctxt "PlaybackControls"
 msgid "Next"

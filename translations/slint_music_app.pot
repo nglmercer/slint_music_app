@@ -54,7 +54,19 @@ msgid "Dismiss"
 msgstr ""
 
 msgctxt "AppShell"
+msgid "Library is up to date"
+msgstr ""
+
+msgctxt "AppShell"
+msgid "Library updated: {} added, {} removed"
+msgstr ""
+
+msgctxt "AppShell"
 msgid "Scanning music…"
+msgstr ""
+
+msgctxt "AppShell"
+msgid "Select a Folder"
 msgstr ""
 
 msgctxt "AppShell"
@@ -127,6 +139,58 @@ msgstr ""
 
 msgctxt "MainWindow"
 msgid "Slint Music Player"
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "Add folder"
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "Music folders"
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "No folders yet. Add one to build your library."
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "Refresh now"
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "Stop watching this folder"
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "Unavailable — its tracks were kept"
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "Watched folders are rescanned when the app starts, so tracks you add or delete are picked up on their own."
+msgstr ""
+
+msgctxt "MusicFolders"
+msgid "tracks"
+msgstr ""
+
+msgctxt "MusicSourcesDialog"
+msgid "Add your music"
+msgstr ""
+
+msgctxt "MusicSourcesDialog"
+msgid "Choose folder…"
+msgstr ""
+
+msgctxt "MusicSourcesDialog"
+msgid "No music was found in the usual places. Choose a folder to add it to your library — it stays watched, so new files show up on their own."
+msgstr ""
+
+msgctxt "MusicSourcesDialog"
+msgid "Not now"
+msgstr ""
+
+msgctxt "MusicSourcesDialog"
+msgid "These folders on this computer contain music. Pick one to add it to your library — it stays watched, so new files show up on their own."
 msgstr ""
 
 msgctxt "PlaybackControls"

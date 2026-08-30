@@ -1,0 +1,125 @@
+import { Theme } from "../../globals/Theme.slint";
+import { AppState, LibraryFolder } from "../../globals/AppState.slint";
+import { IconButton, ButtonVariant, ControlSize } from "../controls/IconButton.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
+
+/// Settings section listing the folders the library watches, with the manual
+/// refresh that re-walks them for added and deleted files.
+export component MusicFolders {
+    in property <[LibraryFolder]> folders: AppState.library-folders;
+    in property <bool> is-scanning: AppState.is-scanning;
+    callback add-folder();
+    callback remove-folder(string);
+    callback refresh();
+
+    VerticalLayout {
+        spacing: Theme.spacing-sm;
+
+        HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: @tr("Music folders");
+                    color: Theme.text;
+                    font-size: Theme.font-lg;
+                    font-weight: 700;
+                }
+                Text {
+                    text: @tr("Watched folders are rescanned when the app starts, so tracks you add or delete are picked up on their own.");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+            }
+
+            IconButton {
+                icon: "repeat";
+                control-size: ControlSize.medium;
+                disabled: root.is-scanning || root.folders.length == 0;
+                tooltip: @tr("Refresh now");
+                accessible-label: @tr("Refresh now");
+                clicked => { root.refresh(); }
+            }
+            IconButton {
+                icon: "folder-plus";
+                control-size: ControlSize.medium;
+                variant: ButtonVariant.secondary;
+                disabled: root.is-scanning;
+                tooltip: @tr("Add folder");
+                accessible-label: @tr("Add folder");
+                clicked => { root.add-folder(); }
+            }
+        }
+
+        if root.folders.length == 0 : Text {
+            text: @tr("No folders yet. Add one to build your library.");
+            color: Theme.text-muted;
+            font-size: Theme.font-sm;
+        }
+
+        for folder in root.folders : Rectangle {
+            height: 56px;
+            background: Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: folder.missing ? Theme.warning.with-alpha(0.45) : Theme.border;
+
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-sm;
+                spacing: Theme.spacing-sm;
+
+                Rectangle {
+                    width: 24px;
+                    horizontal-stretch: 0;
+                    SvgIcon {
+                        icon: "library";
+                        size: Theme.icon-sm;
+                        color: folder.missing ? Theme.warning : Theme.text-muted;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Text {
+                        text: folder.name;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                        font-weight: 650;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: folder.missing
+                            ? @tr("Unavailable — its tracks were kept")
+                            : folder.path;
+                        color: folder.missing ? Theme.warning : Theme.text-muted;
+                        font-size: Theme.font-xs;
+                        overflow: elide;
+                    }
+                }
+
+                Text {
+                    text: folder.track-count + " " + @tr("tracks");
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                }
+
+                IconButton {
+                    icon: "close";
+                    control-size: ControlSize.sm;
+                    tooltip: @tr("Stop watching this folder");
+                    accessible-label: @tr("Stop watching this folder");
+                    clicked => { root.remove-folder(folder.path); }
+                }
+            }
+        }
+    }
+}

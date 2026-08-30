@@ -1,6 +1,5 @@
 import { Theme } from "../../globals/Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
-import { TooltipPopup } from "../common/TooltipPopup.slint";
 
 export enum ButtonVariant {
     ghost,
@@ -115,8 +114,11 @@ export component IconButton {
         animate y { duration: 100ms; easing: ease-out; }
     }
 
-    TooltipPopup {
-        text: root.tooltip;
-        show: root.hovered && !root.disabled;
+    // Built-in tooltips are input-transparent overlays. A hand-rolled
+    // `PopupWindow` is not: while it is open it swallows the next press
+    // anywhere outside itself, so hovering a button and clicking it only
+    // dismissed the tooltip and the click had to be repeated.
+    if root.tooltip != "" && !root.disabled : Tooltip {
+        text: @markdown("\{root.tooltip}");
     }
 }

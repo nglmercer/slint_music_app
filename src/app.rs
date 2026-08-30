@@ -4,7 +4,8 @@ use crate::player_state::{
     DEFAULT_PERSISTED_PLAYER_STATE, PersistedPlayerState, normalize_persisted_player_state,
 };
 use crate::playlist::{PlaybackError, PlaybackEvent, PlaylistManager};
-use crate::scanner::{repair_stored_songs, scan_external_folder};
+use crate::library::{LibraryIndex, normalize_library, suggested_music_folders};
+use crate::scanner::{ScanReport, repair_stored_songs, scan_folders};
 use crate::settings::{
     Accent, AppSettings, Language, apply_accent_theme, normalize_app_settings,
     prepare_translation_locale,
@@ -12,12 +13,12 @@ use crate::settings::{
 use crate::storage::{JsonStorage, legacy_data_directory};
 use crate::{
     Accent as UiAccent, AppError as UiAppError, AppState, AppView, Language as UiLanguage,
-    MainWindow, PlayerState, RepeatMode as UiRepeatMode, ScanState as UiScanState, Song as UiSong,
-    Theme,
+    LibraryFolder as UiLibraryFolder, MainWindow, PlayerState, RepeatMode as UiRepeatMode,
+    ScanState as UiScanState, Song as UiSong, Theme,
 };
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -29,13 +30,17 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const PLAYER_STATE_KEY: &str = "player_state";
 const APP_SETTINGS_KEY: &str = "app_settings";
 const SONGS_KEY: &str = "songs";
+const LIBRARY_KEY: &str = "library";
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
 const PLAYER_STATE_SAVE_INTERVAL: Duration = Duration::from_secs(5);
 
 enum BackgroundMessage {
     FolderSelected(Option<PathBuf>),
     ScanProgress(usize),
-    ScanFinished(Result<Vec<Song>, String>),
+    /// One completed pass over every watched folder. Adding a folder and
+    /// refreshing share this path so there is a single place that decides
+    /// which tracks appear and which disappear.
+    RefreshFinished(Box<ScanReport>),
 }
 
 #[derive(Clone)]
@@ -43,6 +48,7 @@ struct AppController {
     storage: JsonStorage,
     playlist: Rc<RefCell<PlaylistManager>>,
     settings: Rc<RefCell<AppSettings>>,
+    library: Rc<RefCell<LibraryIndex>>,
     messages: Rc<RefCell<Receiver<BackgroundMessage>>>,
     message_sender: Sender<BackgroundMessage>,
     art_generation: Arc<AtomicU64>,
@@ -68,6 +74,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     crate::cover_art::cleanup_cover_art_cache(&cache_dir, &songs)?;
 
+    let library = normalize_library(storage.get::<serde_json::Value>(LIBRARY_KEY)?.as_ref());
+
     let raw_player_state = storage.get::<serde_json::Value>(PLAYER_STATE_KEY)?;
     let restored = normalize_persisted_player_state(raw_player_state.as_ref(), songs.len());
 
@@ -77,6 +85,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         storage: storage.clone(),
         playlist: Rc::new(RefCell::new(PlaylistManager::new(restored.volume))),
         settings: Rc::new(RefCell::new(settings.clone())),
+        library: Rc::new(RefCell::new(library)),
         messages: Rc::new(RefCell::new(message_receiver)),
         message_sender,
         art_generation: Arc::new(AtomicU64::new(0)),
@@ -100,8 +109,19 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     refresh_playlist_ui(&controller, &window, true);
+    refresh_library_ui(&controller, &window);
     setup_callbacks(&controller, &window);
     let progress_timer = setup_progress_timer(&controller, &window);
+
+    // Auto-discovery on launch: watched folders are re-walked in the
+    // background so files added or deleted since the last run are picked up
+    // without the user doing anything. Unchanged files are matched on size and
+    // mtime, so this costs a stat per track rather than a full decode.
+    if controller.library.borrow().folders.is_empty() {
+        offer_music_sources(&controller, &window);
+    } else {
+        start_refresh(&controller, &window);
+    }
 
     window.run()?;
     progress_timer.stop();
@@ -150,6 +170,70 @@ fn initialize_app_state(window: &MainWindow, settings: &AppSettings) {
     state.set_scanned_track_count(0);
     state.set_accent(to_ui_accent(settings.accent_value()));
     state.set_language(to_ui_language(settings.language_value()));
+    state.set_library_folders(ModelRc::new(VecModel::from(Vec::<UiLibraryFolder>::new())));
+    state.set_suggested_folders(ModelRc::new(VecModel::from(Vec::<UiLibraryFolder>::new())));
+    state.set_show_music_sources(false);
+    state.set_show_scan_summary(false);
+    state.set_last_added_count(0);
+    state.set_last_removed_count(0);
+}
+
+/// Push the watched-folder list to the UI, with the per-folder track counts
+/// derived from the tracks currently in the playlist.
+fn refresh_library_ui(controller: &AppController, window: &MainWindow) {
+    let songs = controller.playlist.borrow().songs().to_vec();
+    let library = controller.library.borrow();
+    let folders = library
+        .folders
+        .iter()
+        .map(|folder| {
+            let root = Path::new(&folder.path);
+            let track_count = songs
+                .iter()
+                .filter(|song| Path::new(&song.path).starts_with(root))
+                .count();
+            UiLibraryFolder {
+                path: folder.path.as_str().into(),
+                name: root
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(folder.path.as_str())
+                    .into(),
+                track_count: track_count.min(i32::MAX as usize) as i32,
+                missing: !root.is_dir(),
+            }
+        })
+        .collect::<Vec<_>>();
+    AppState::get(window).set_library_folders(ModelRc::new(VecModel::from(folders)));
+}
+
+/// First-run prompt. Only shown when there is genuinely nothing to play and
+/// the user has not already dismissed it.
+fn offer_music_sources(controller: &AppController, window: &MainWindow) {
+    if controller.library.borrow().onboarding_dismissed
+        || !controller.playlist.borrow().is_empty()
+    {
+        return;
+    }
+
+    let suggestions = suggested_music_folders()
+        .into_iter()
+        .map(|path| UiLibraryFolder {
+            name: path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default()
+                .into(),
+            path: path.to_string_lossy().as_ref().into(),
+            // Not scanned yet, and always present — the probe only returns
+            // folders it just read.
+            track_count: 0,
+            missing: false,
+        })
+        .collect::<Vec<_>>();
+    let state = AppState::get(window);
+    state.set_suggested_folders(ModelRc::new(VecModel::from(suggestions)));
+    state.set_show_music_sources(true);
 }
 
 fn refresh_playlist_ui(controller: &AppController, window: &MainWindow, preserve_time: bool) {
@@ -609,6 +693,58 @@ fn setup_app_callbacks(controller: &AppController, window: &MainWindow) {
             }
         });
     }
+    {
+        let controller = controller.clone();
+        let weak_window = window.as_weak();
+        state.on_refresh_library(move || {
+            if let Some(window) = weak_window.upgrade() {
+                start_refresh(&controller, &window);
+            }
+        });
+    }
+    {
+        let controller = controller.clone();
+        let weak_window = window.as_weak();
+        // An empty path means "let me browse": the first-run prompt sends a
+        // real path, the Settings button sends nothing.
+        state.on_add_folder_path(move |path| {
+            if let Some(window) = weak_window.upgrade() {
+                if path.is_empty() {
+                    open_folder_picker(&controller, &window, "Select a Folder".to_string());
+                } else {
+                    add_library_folder(&controller, &window, PathBuf::from(path.as_str()));
+                }
+            }
+        });
+    }
+    {
+        let controller = controller.clone();
+        let weak_window = window.as_weak();
+        state.on_remove_folder(move |path| {
+            if let Some(window) = weak_window.upgrade() {
+                remove_library_folder(&controller, &window, Path::new(path.as_str()));
+            }
+        });
+    }
+    {
+        let controller = controller.clone();
+        let weak_window = window.as_weak();
+        state.on_dismiss_music_sources(move || {
+            if let Some(window) = weak_window.upgrade() {
+                controller.library.borrow_mut().onboarding_dismissed = true;
+                persist_library(&controller, &window);
+                AppState::get(&window).set_show_music_sources(false);
+            }
+        });
+    }
+    {
+        let weak_window = window.as_weak();
+        state.on_dismiss_scan_summary(move || {
+            if let Some(window) = weak_window.upgrade() {
+                AppState::get(&window).set_show_scan_summary(false);
+            }
+        });
+    }
 }
 
 fn setup_progress_timer(controller: &AppController, window: &MainWindow) -> Timer {
@@ -666,7 +802,7 @@ fn drain_background_messages(controller: &AppController, weak_window: &slint::We
         match message {
             BackgroundMessage::FolderSelected(path) => {
                 if let Some(path) = path {
-                    start_scan(controller, &window, path);
+                    add_library_folder(controller, &window, path);
                 } else {
                     let app_state = AppState::get(&window);
                     app_state.set_scan_state(UiScanState::Idle);
@@ -676,7 +812,9 @@ fn drain_background_messages(controller: &AppController, weak_window: &slint::We
             BackgroundMessage::ScanProgress(count) => {
                 AppState::get(&window).set_scanned_track_count(count.min(i32::MAX as usize) as i32);
             }
-            BackgroundMessage::ScanFinished(result) => finish_scan(controller, &window, result),
+            BackgroundMessage::RefreshFinished(report) => {
+                finish_refresh(controller, &window, *report)
+            }
         }
     }
 }
@@ -694,61 +832,151 @@ fn open_folder_picker(controller: &AppController, window: &MainWindow, title: St
     });
 }
 
-fn start_scan(controller: &AppController, window: &MainWindow, folder: PathBuf) {
+/// Register a folder and immediately reconcile the whole library against disk.
+/// Routing new folders through the same refresh as the startup pass keeps one
+/// definition of what the library contains.
+fn add_library_folder(controller: &AppController, window: &MainWindow, folder: PathBuf) {
+    let folder = std::fs::canonicalize(&folder).unwrap_or(folder);
+    let added = controller
+        .library
+        .borrow_mut()
+        .add(&folder, current_timestamp());
+    if added {
+        persist_library(controller, window);
+    }
+
+    let state = AppState::get(window);
+    state.set_show_music_sources(false);
+    refresh_library_ui(controller, window);
+    start_refresh(controller, window);
+}
+
+fn remove_library_folder(controller: &AppController, window: &MainWindow, folder: &Path) {
+    controller.library.borrow_mut().remove(folder);
+    persist_library(controller, window);
+
+    // Drop the tracks that came from that folder; everything else stays.
+    let songs = controller
+        .playlist
+        .borrow()
+        .songs()
+        .iter()
+        .filter(|song| !Path::new(&song.path).starts_with(folder))
+        .cloned()
+        .collect::<Vec<_>>();
+    apply_library_songs(controller, window, songs);
+    refresh_library_ui(controller, window);
+}
+
+/// Re-walk every watched folder on a worker thread.
+fn start_refresh(controller: &AppController, window: &MainWindow) {
     let app_state = AppState::get(window);
+    if app_state.get_is_scanning() {
+        return;
+    }
+
+    let roots = controller.library.borrow().paths();
+    if roots.is_empty() {
+        return;
+    }
+
     app_state.set_is_scanning(true);
     app_state.set_scan_state(UiScanState::Scanning);
     app_state.set_scanned_track_count(0);
+    app_state.set_show_scan_summary(false);
+
+    let known = controller
+        .playlist
+        .borrow()
+        .songs()
+        .iter()
+        .map(|song| (song.path.clone(), song.clone()))
+        .collect::<HashMap<_, _>>();
 
     let sender = controller.message_sender.clone();
     thread::spawn(move || {
-        let result = scan_external_folder(&folder, |count| {
+        let report = scan_folders(&roots, &known, |count| {
             let _ = sender.send(BackgroundMessage::ScanProgress(count));
-        })
-        .map_err(|error| error.to_string());
-        let _ = sender.send(BackgroundMessage::ScanFinished(result));
+        });
+        let _ = sender.send(BackgroundMessage::RefreshFinished(Box::new(report)));
     });
 }
 
-fn finish_scan(controller: &AppController, window: &MainWindow, result: Result<Vec<Song>, String>) {
-    match result {
-        Ok(new_songs) => {
-            let mut playlist = controller.playlist.borrow_mut();
-            let mut paths = playlist
-                .songs()
-                .iter()
-                .map(|song| song.path.clone())
-                .collect::<HashSet<_>>();
-            let mut songs = playlist.songs().to_vec();
-            for song in new_songs {
-                if paths.insert(song.path.clone()) {
-                    songs.push(song);
-                }
-            }
-            playlist.replace_songs(songs.clone());
-            drop(playlist);
+/// Merge a completed scan into the library, then persist and republish it.
+///
+/// The rules deciding which tracks survive a refresh live in `library`, where
+/// they are unit-tested; this is the UI and persistence half.
+fn finish_refresh(controller: &AppController, window: &MainWindow, report: ScanReport) {
+    let ScanReport {
+        songs: scanned,
+        added,
+        unreadable_roots,
+        ..
+    } = report;
 
-            if let Err(error) = controller.storage.set(SONGS_KEY, &songs) {
-                eprintln!("Unable to persist scanned songs: {error}");
-                set_app_error(window, UiAppError::Folder);
+    let previous = controller.playlist.borrow().songs().to_vec();
+    let (merged, removed) = crate::library::merge_scan_results(
+        previous,
+        scanned,
+        &controller.library.borrow(),
+        &unreadable_roots,
+    );
+
+    let now = current_timestamp();
+    {
+        let mut library = controller.library.borrow_mut();
+        for root in library.paths() {
+            if !unreadable_roots.contains(&root) {
+                library.mark_scanned(&root, now);
             }
-            let cache_dir = controller.storage.directory().join("covers");
-            if let Err(error) = crate::cover_art::cleanup_cover_art_cache(&cache_dir, &songs) {
-                eprintln!("Unable to clean cover art cache: {error}");
-            }
-            refresh_playlist_ui(controller, window, true);
-            let app_state = AppState::get(window);
-            app_state.set_scan_state(UiScanState::Completed);
-            app_state.set_is_scanning(false);
-            persist_player_state(controller, window);
         }
-        Err(error) => {
-            eprintln!("Unable to scan music folder: {error}");
-            let app_state = AppState::get(window);
-            app_state.set_scan_state(UiScanState::Error);
-            app_state.set_is_scanning(false);
-            set_app_error(window, UiAppError::Folder);
+    }
+    persist_library(controller, window);
+
+    apply_library_songs(controller, window, merged);
+    refresh_library_ui(controller, window);
+
+    let state = AppState::get(window);
+    state.set_scan_state(UiScanState::Completed);
+    state.set_is_scanning(false);
+    state.set_last_added_count(added.min(i32::MAX as usize) as i32);
+    state.set_last_removed_count(removed.min(i32::MAX as usize) as i32);
+    state.set_show_scan_summary(true);
+
+    if !unreadable_roots.is_empty() {
+        for root in &unreadable_roots {
+            eprintln!(
+                "Music folder is unavailable, keeping its tracks: {}",
+                root.display()
+            );
         }
+    }
+}
+
+/// Commit a new track list: playlist, storage, cover cache and UI in one step.
+fn apply_library_songs(controller: &AppController, window: &MainWindow, songs: Vec<Song>) {
+    controller.playlist.borrow_mut().replace_songs(songs.clone());
+
+    if let Err(error) = controller.storage.set(SONGS_KEY, &songs) {
+        eprintln!("Unable to persist scanned songs: {error}");
+        set_app_error(window, UiAppError::Folder);
+    }
+    let cache_dir = controller.storage.directory().join("covers");
+    if let Err(error) = crate::cover_art::cleanup_cover_art_cache(&cache_dir, &songs) {
+        eprintln!("Unable to clean cover art cache: {error}");
+    }
+
+    refresh_playlist_ui(controller, window, true);
+    persist_player_state(controller, window);
+}
+
+fn persist_library(controller: &AppController, window: &MainWindow) {
+    if let Err(error) = controller
+        .storage
+        .set(LIBRARY_KEY, &*controller.library.borrow())
+    {
+        eprintln!("Unable to persist music folders: {error}");
+        set_app_error(window, UiAppError::Folder);
     }
 }
 

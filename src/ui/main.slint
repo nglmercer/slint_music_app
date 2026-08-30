@@ -12,10 +12,15 @@ export component MainWindow inherits Window {
     preferred-height: 840px;
     background: Theme.background;
 
-    // AppShell fills the window by default. Assigning `width: 100%` here would
-    // make the window's own layout constraints depend on the shell, which in
-    // turn reacts to the window width - a binding loop.
-    AppShell { }
+    // A custom component keeps its *preferred* size unless told otherwise, so
+    // without this the shell would stay pinned at 1280x840: letterboxed in a
+    // large window and clipped in a small one. The window's own constraints are
+    // literals above and the shell's are pinned in AppShell, so binding the
+    // shell to the live window size introduces no loop.
+    AppShell {
+        width: root.width;
+        height: root.height;
+    }
 }
 
 export { PlayerState, AppState, Theme, Responsive }

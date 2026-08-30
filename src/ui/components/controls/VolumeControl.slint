@@ -15,8 +15,6 @@ export component VolumeControl {
     
     // Computed properties.
     property <string> volume-icon: root.is-muted || root.volume == 0 ? "mute" : "volume";
-    property <bool> is-hovering: false;
-    property <bool> is-seeking: false;
     property <float> display-volume: root.is-muted ? 0 : root.volume;
     
     // Button + spacing + slider + spacing + percentage label. Leaving the
@@ -24,7 +22,7 @@ export component VolumeControl {
     width: root.show-slider
         ? Theme.control-sm + Theme.spacing-sm + root.slider-width + Theme.spacing-sm + 40px
         : Theme.control-sm;
-    height: Theme.control-sm + 10px;
+    height: Theme.control-sm + 8px;
     
     HorizontalLayout {
         spacing: Theme.spacing-sm;
@@ -42,45 +40,50 @@ export component VolumeControl {
         }
         
         // Custom volume slider.
-        if root.show-slider : Rectangle {
+        if root.show-slider : slider-root := Rectangle {
             width: root.slider-width;
-            height: 24px;
+            height: 28px;
             border-width: slider-focus.has-focus ? 2px : 0px;
             border-color: Theme.focus-ring;
             border-radius: Theme.radius-sm;
-            
+            property <bool> hovering: slider-area.has-hover || slider-focus.has-focus;
+            property <bool> seeking: slider-area.pressed;
+
             // Track background.
             Rectangle {
                 width: parent.width;
-                height: root.is-hovering ? root.bar-height + 2px : root.bar-height;
+                height: slider-root.hovering ? root.bar-height + 2px : root.bar-height;
                 y: (parent.height - self.height) / 2;
-                background: Theme.border-strong;
+                background: Theme.surface-raised;
                 border-radius: root.bar-height / 2;
                 animate height { duration: 150ms; easing: ease-out; }
-                
+                animate background { duration: 150ms; }
+
                 // Progress fill.
                 Rectangle {
                     x: 0;
                     width: parent.width * max(0, min(1, root.display-volume));
                     height: parent.height;
-                    background: root.is-muted ? Theme.text-muted : Theme.accent;
+                    background: root.is-muted ? Theme.text-muted.with-alpha(0.7) : Theme.accent;
                     border-radius: root.bar-height / 2;
                     animate width { duration: 100ms; easing: linear; }
+                    animate background { duration: 150ms; }
                 }
             }
-            
-                // Thumb, visible while hovering or seeking.
-            if root.is-hovering || root.is-seeking : Rectangle {
+
+            // Thumb, visible while hovering, seeking or keyboard focused.
+            if slider-root.hovering || slider-root.seeking : Rectangle {
                 x: (parent.width * max(0, min(1, root.display-volume))) - self.width / 2;
                 y: (parent.height - self.height) / 2;
-                width: 13px;
-                height: 13px;
+                width: slider-root.seeking ? 15px : 13px;
+                height: self.width;
                 background: Theme.text;
-                border-radius: 7px;
+                border-radius: self.width / 2;
                 border-width: 2px;
-                border-color: Theme.accent;
-                drop-shadow-blur: 4px;
+                border-color: root.is-muted ? Theme.text-muted : Theme.accent;
+                drop-shadow-blur: 6px;
                 drop-shadow-color: Theme.shadow;
+                animate width { duration: 120ms; easing: ease-out; }
             }
             
             // Seek interaction area covering the slider.
@@ -108,7 +111,7 @@ export component VolumeControl {
                     }
                 }
 
-                TouchArea {
+                slider-area := TouchArea {
                     width: parent.width;
                     height: parent.height;
 
@@ -120,19 +123,9 @@ export component VolumeControl {
 
                     moved => {
                         if self.pressed {
-                            root.is-seeking = true;
                             root.volume = clamp(self.mouse-x / self.width, 0, 1);
                             root.is-muted = false;
                             root.volume-changed(root.volume);
-                        }
-                    }
-
-                    pointer-event(event) => {
-                        if event.kind == PointerEventKind.move {
-                            root.is-hovering = true;
-                        } else if event.kind == PointerEventKind.cancel {
-                            root.is-hovering = false;
-                            root.is-seeking = false;
                         }
                     }
                 }
@@ -144,10 +137,11 @@ export component VolumeControl {
             text: round(root.display-volume * 100) + "%";
             font-size: Theme.font-xs;
             font-weight: 600;
-            color: Theme.text-muted;
+            color: root.is-muted ? Theme.text-muted : Theme.text-secondary;
             vertical-alignment: center;
             horizontal-alignment: right;
-            min-width: 40px;
+            min-width: 36px;
+            animate color { duration: 150ms; }
         }
     }
 }

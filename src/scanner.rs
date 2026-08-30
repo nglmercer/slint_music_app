@@ -4,6 +4,7 @@ use crate::cover_art::{
 use crate::domain::Song;
 use rodio::{Decoder, Source};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -63,6 +64,8 @@ pub fn normalize_song(value: &Value) -> Option<Song> {
             .max(0.0)
             .round() as u16,
         cover_art_path,
+        file_size: finite_number(raw.get("fileSize")).unwrap_or(0.0).max(0.0) as u64,
+        modified_at: finite_number(raw.get("modifiedAt")).unwrap_or(0.0).max(0.0) as u64,
     })
 }
 
@@ -96,20 +99,43 @@ pub fn repair_stored_songs(value: Option<&Value>, cache_dir: &Path) -> (Vec<Song
     (repaired, changed)
 }
 
-pub fn scan_external_folder(
-    external_path: &Path,
-    mut on_song_found: impl FnMut(usize),
-) -> Result<Vec<Song>, ScanError> {
-    let absolute_path = absolute_path(external_path);
-    let mut files = Vec::new();
-    let walker = WalkDir::new(&absolute_path).follow_links(false).into_iter();
+/// Result of re-walking the stored folders. The counts drive the UI summary;
+/// `songs` is the full, current contents of those folders.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ScanReport {
+    pub songs: Vec<Song>,
+    pub added: usize,
+    pub reused: usize,
+    pub rescanned: usize,
+    /// Roots that could not be read at all (unplugged drive, unmounted share).
+    /// Their previously known tracks must be preserved, not deleted.
+    pub unreadable_roots: Vec<PathBuf>,
+}
 
-    for entry in walker {
+/// Walk one folder and return every audio track under it.
+///
+/// `known` supplies previously stored tracks by path. A file whose size and
+/// mtime still match its stored entry is reused as-is, so a rescan of an
+/// unchanged library decodes nothing. Everything else is scanned normally.
+pub fn scan_folder(
+    external_path: &Path,
+    known: &HashMap<String, Song>,
+    report: &mut ScanReport,
+    on_progress: &mut impl FnMut(usize),
+) -> Result<(), ScanError> {
+    let absolute_path = absolute_path(external_path);
+    if !absolute_path.is_dir() {
+        report.unreadable_roots.push(absolute_path);
+        return Ok(());
+    }
+
+    let mut files = Vec::new();
+    for entry in WalkDir::new(&absolute_path).follow_links(false) {
         let entry = entry.map_err(|source| ScanError::Directory {
             path: absolute_path.clone(),
             source,
         })?;
-        if entry.file_type().is_file() {
+        if entry.file_type().is_file() && has_audio_extension(entry.path()) {
             files.push(entry.into_path());
         }
     }
@@ -120,16 +146,28 @@ pub fn scan_external_folder(
             .cmp(&right.to_string_lossy().to_ascii_lowercase())
     });
 
-    let mut songs = Vec::new();
     for path in files {
-        if !is_audio_file_supported(&path) {
+        let key = path.to_string_lossy().into_owned();
+        let (file_size, modified_at) = file_fingerprint(&path);
+
+        if let Some(existing) = known.get(&key)
+            && existing.matches_fingerprint(file_size, modified_at)
+        {
+            report.songs.push(existing.clone());
+            report.reused += 1;
+            on_progress(report.songs.len());
             continue;
         }
 
         match scan_file(&path, true) {
             Ok(song) => {
-                songs.push(song);
-                on_song_found(songs.len());
+                if known.contains_key(&key) {
+                    report.rescanned += 1;
+                } else {
+                    report.added += 1;
+                }
+                report.songs.push(song);
+                on_progress(report.songs.len());
             }
             Err(error) => {
                 eprintln!("Skipping invalid audio {}: {error}", path.display());
@@ -137,7 +175,24 @@ pub fn scan_external_folder(
         }
     }
 
-    Ok(songs)
+    Ok(())
+}
+
+/// Walk every stored folder in one pass. A single failing root does not abort
+/// the others; it is recorded as unreadable so its tracks can be kept.
+pub fn scan_folders(
+    roots: &[PathBuf],
+    known: &HashMap<String, Song>,
+    mut on_progress: impl FnMut(usize),
+) -> ScanReport {
+    let mut report = ScanReport::default();
+    for root in roots {
+        if let Err(error) = scan_folder(root, known, &mut report, &mut on_progress) {
+            eprintln!("Unable to scan {}: {error}", root.display());
+            report.unreadable_roots.push(root.clone());
+        }
+    }
+    report
 }
 
 fn scan_file(path: &Path, use_filename_artist_album_fallback: bool) -> Result<Song, String> {
@@ -199,6 +254,8 @@ fn scan_file(path: &Path, use_filename_artist_album_fallback: bool) -> Result<So
         }
     });
 
+    let (file_size, modified_at) = file_fingerprint(path);
+
     Ok(Song {
         title,
         artist,
@@ -208,7 +265,24 @@ fn scan_file(path: &Path, use_filename_artist_album_fallback: bool) -> Result<So
         sample_rate,
         channels,
         cover_art_path,
+        file_size,
+        modified_at,
     })
+}
+
+/// Size and mtime of the file, or zeroes when the filesystem cannot report
+/// them. Zeroes simply mean "always rescan this one".
+pub fn file_fingerprint(path: &Path) -> (u64, u64) {
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return (0, 0);
+    };
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|delta| delta.as_secs())
+        .unwrap_or_default();
+    (metadata.len(), modified)
 }
 
 fn read_metadata(path: &Path) -> ParsedMetadata {
@@ -243,6 +317,26 @@ fn read_metadata(path: &Path) -> ParsedMetadata {
     }
 }
 
+/// Extensions the configured rodio decoders can handle. Checking the name
+/// first keeps a rescan from opening and decoding every unrelated file in a
+/// music folder (artwork, cue sheets, logs) just to reject it.
+const AUDIO_EXTENSIONS: [&str; 10] = [
+    "mp3", "flac", "wav", "ogg", "oga", "m4a", "m4b", "mp4", "aac", "opus",
+];
+
+pub fn has_audio_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| {
+            let extension = extension.to_ascii_lowercase();
+            AUDIO_EXTENSIONS.contains(&extension.as_str())
+        })
+        .unwrap_or(false)
+}
+
+/// Deep check that actually opens the file. Kept for callers that must be
+/// certain a path is playable rather than merely plausibly named.
+#[allow(dead_code)]
 pub fn is_audio_file_supported(path: &Path) -> bool {
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
         return false;

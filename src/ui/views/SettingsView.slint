@@ -4,6 +4,8 @@ import { AppState, Accent, Language } from "../globals/AppState.slint";
 import { IconButton, ControlSize } from "../components/controls/IconButton.slint";
 import { ThemeSelector } from "../components/settings/ThemeSelector.slint";
 import { LanguageSelector } from "../components/settings/LanguageSelector.slint";
+import { MusicFolders } from "../components/settings/MusicFolders.slint";
+import { ScrollView } from "std-widgets.slint";
 
 export component SettingsView {
     callback back();
@@ -26,7 +28,9 @@ export component SettingsView {
             padding-bottom: Theme.spacing-xl;
             spacing: Theme.spacing-md;
 
+            // The title row stays pinned; only the cards below scroll.
             HorizontalLayout {
+                vertical-stretch: 0;
                 spacing: Theme.spacing-sm;
                 alignment: start;
                 IconButton {
@@ -45,59 +49,93 @@ export component SettingsView {
                 }
             }
 
-            Rectangle {
-                height: 168px;
-                background: Theme.surface-soft;
-                border-radius: Theme.radius-lg;
-                border-width: 1px;
-                border-color: Theme.border;
-                VerticalLayout {
-                    padding: Theme.spacing-lg;
-                    spacing: Theme.spacing-sm;
-                    Text { text: @tr("Appearance"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
-                    Text { text: @tr("Accent color"); color: Theme.text-secondary; font-size: Theme.font-sm; }
-                    ThemeSelector {
-                        selected: AppState.accent;
-                        accent-selected(value) => {
-                            AppState.accent = value;
-                            AppState.accent-changed(value == Accent.purple ? "purple" : value == Accent.pink ? "pink" : "green");
+            ScrollView {
+                vertical-stretch: 1;
+                viewport-width: self.width;
+
+                cards := VerticalLayout {
+                    width: 100%;
+                    spacing: Theme.spacing-md;
+
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: appearance-content.preferred-height;
+                        background: Theme.surface-soft;
+                        border-radius: Theme.radius-lg;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        appearance-content := VerticalLayout {
+                            padding: Theme.spacing-lg;
+                            spacing: Theme.spacing-sm;
+                            Text { text: @tr("Appearance"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
+                            Text { text: @tr("Accent color"); color: Theme.text-secondary; font-size: Theme.font-sm; }
+                            ThemeSelector {
+                                selected: AppState.accent;
+                                accent-selected(value) => {
+                                    AppState.accent = value;
+                                    AppState.accent-changed(value == Accent.purple ? "purple" : value == Accent.pink ? "pink" : "green");
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            Rectangle {
-                height: 150px;
-                background: Theme.surface-soft;
-                border-radius: Theme.radius-lg;
-                border-width: 1px;
-                border-color: Theme.border;
-                VerticalLayout {
-                    padding: Theme.spacing-lg;
-                    spacing: Theme.spacing-sm;
-                    Text { text: @tr("Language"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
-                    Text { text: @tr("Choose the language used by the interface"); color: Theme.text-secondary; font-size: Theme.font-sm; }
-                    LanguageSelector {
-                        selected: AppState.language;
-                        language-selected(value) => {
-                            AppState.language = value;
-                            AppState.language-changed(value == Language.system ? "system" : value == Language.en ? "en" : "es");
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: language-content.preferred-height;
+                        background: Theme.surface-soft;
+                        border-radius: Theme.radius-lg;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        language-content := VerticalLayout {
+                            padding: Theme.spacing-lg;
+                            spacing: Theme.spacing-sm;
+                            Text { text: @tr("Language"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
+                            Text { text: @tr("Choose the language used by the interface"); color: Theme.text-secondary; font-size: Theme.font-sm; wrap: word-wrap; }
+                            LanguageSelector {
+                                selected: AppState.language;
+                                language-selected(value) => {
+                                    AppState.language = value;
+                                    AppState.language-changed(value == Language.system ? "system" : value == Language.en ? "en" : "es");
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            Rectangle {
-                height: 100px;
-                background: Theme.surface-soft;
-                border-radius: Theme.radius-lg;
-                border-width: 1px;
-                border-color: Theme.border;
-                VerticalLayout {
-                    padding: Theme.spacing-lg;
-                    spacing: Theme.spacing-xs;
-                    Text { text: @tr("About"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
-                    Text { text: @tr("A simple desktop music player built with Slint."); color: Theme.text-secondary; font-size: Theme.font-sm; }
+                    Rectangle {
+                        vertical-stretch: 0;
+                        // Height follows the folder list so the card grows with the
+                        // number of watched folders instead of clipping them.
+                        height: folders-content.preferred-height;
+                        background: Theme.surface-soft;
+                        border-radius: Theme.radius-lg;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        folders-content := VerticalLayout {
+                            padding: Theme.spacing-lg;
+                            MusicFolders {
+                                folders: AppState.library-folders;
+                                is-scanning: AppState.is-scanning;
+                                add-folder => { AppState.add-folder-path(""); }
+                                remove-folder(path) => { AppState.remove-folder(path); }
+                                refresh => { AppState.refresh-library(); }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: about-content.preferred-height;
+                        background: Theme.surface-soft;
+                        border-radius: Theme.radius-lg;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        about-content := VerticalLayout {
+                            padding: Theme.spacing-lg;
+                            spacing: Theme.spacing-xs;
+                            Text { text: @tr("About"); color: Theme.text; font-size: Theme.font-lg; font-weight: 700; }
+                            Text { text: @tr("A simple desktop music player built with Slint."); color: Theme.text-secondary; font-size: Theme.font-sm; wrap: word-wrap; }
+                        }
+                    }
                 }
             }
         }

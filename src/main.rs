@@ -4,6 +4,7 @@ mod app;
 mod cover_art;
 mod domain;
 mod image_loader;
+mod library;
 mod player_state;
 mod playlist;
 mod scanner;

@@ -8,20 +8,29 @@ export component LanguageSelector {
 
     HorizontalLayout {
         width: 100%;
-        max-width: 420px;
         spacing: Theme.spacing-sm;
 
         Rectangle {
             min-width: 105px;
             preferred-width: 116px;
             horizontal-stretch: 1;
-            height: 54px;
+            height: 56px;
             background: selected == Language.system ? Theme.accent-muted : Theme.surface-raised;
             border-radius: Theme.radius-md;
             border-width: system-touch.has-focus ? 2px : 1px;
             border-color: selected == Language.system ? Theme.accent : Theme.border;
-            Text { text: @tr("System"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
-            if selected == Language.system : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
+            animate background { duration: 150ms; }
+            animate border-color { duration: 150ms; }
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: Theme.spacing-sm;
+                padding-right: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+                alignment: center;
+                Text { text: @tr("System"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; }
+                if selected == Language.system : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; }
+            }
             system-touch := FocusScope {
                 width: 100%;
                 height: 100%;
@@ -37,13 +46,23 @@ export component LanguageSelector {
             min-width: 105px;
             preferred-width: 116px;
             horizontal-stretch: 1;
-            height: 54px;
+            height: 56px;
             background: selected == Language.en ? Theme.accent-muted : Theme.surface-raised;
             border-radius: Theme.radius-md;
             border-width: english-touch.has-focus ? 2px : 1px;
             border-color: selected == Language.en ? Theme.accent : Theme.border;
-            Text { text: @tr("English"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
-            if selected == Language.en : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
+            animate background { duration: 150ms; }
+            animate border-color { duration: 150ms; }
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: Theme.spacing-sm;
+                padding-right: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+                alignment: center;
+                Text { text: @tr("English"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; }
+                if selected == Language.en : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; }
+            }
             english-touch := FocusScope {
                 width: 100%;
                 height: 100%;
@@ -59,13 +78,23 @@ export component LanguageSelector {
             min-width: 105px;
             preferred-width: 116px;
             horizontal-stretch: 1;
-            height: 54px;
+            height: 56px;
             background: selected == Language.es ? Theme.accent-muted : Theme.surface-raised;
             border-radius: Theme.radius-md;
             border-width: spanish-touch.has-focus ? 2px : 1px;
             border-color: selected == Language.es ? Theme.accent : Theme.border;
-            Text { text: @tr("Spanish"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
-            if selected == Language.es : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
+            animate background { duration: 150ms; }
+            animate border-color { duration: 150ms; }
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: Theme.spacing-sm;
+                padding-right: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+                alignment: center;
+                Text { text: @tr("Spanish"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; }
+                if selected == Language.es : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; }
+            }
             spanish-touch := FocusScope {
                 width: 100%;
                 height: 100%;

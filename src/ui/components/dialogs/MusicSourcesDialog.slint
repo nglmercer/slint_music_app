@@ -1,0 +1,169 @@
+import { Theme } from "../../globals/Theme.slint";
+import { LibraryFolder } from "../../globals/AppState.slint";
+import { SvgIcon } from "../../assets/icons/Icons.slint";
+import { ListView } from "std-widgets.slint";
+
+/// First-run prompt offering the common music locations that were found to
+/// actually contain audio, so an empty library has a one-click way out
+/// instead of only a file picker.
+export component MusicSourcesDialog {
+    in property <bool> show: false;
+    in property <[LibraryFolder]> folders: [];
+    callback folder-chosen(string);
+    callback browse();
+    callback dismissed();
+
+    property <length> row-height: 58px;
+    // The panel hugs its content: with one suggestion it stays small rather
+    // than reserving room for a list that is not there.
+    property <length> list-height: min(4.5 * root.row-height, root.folders.length * (root.row-height + Theme.spacing-xs));
+
+    if root.show : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.overlay;
+
+        // Swallows clicks on the backdrop so they cannot reach the view
+        // underneath while the prompt is up.
+        TouchArea { width: 100%; height: 100%; }
+
+        Rectangle {
+            width: min(parent.width - 2 * Theme.spacing-lg, 520px);
+            height: min(parent.height - 2 * Theme.spacing-lg, panel.preferred-height);
+            background: Theme.surface-raised;
+            border-radius: Theme.radius-xl;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            drop-shadow-blur: 48px;
+            drop-shadow-color: Theme.shadow;
+            clip: true;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            panel := VerticalLayout {
+                width: 100%;
+                height: 100%;
+                padding: Theme.spacing-xl;
+                spacing: Theme.spacing-md;
+
+                VerticalLayout {
+                    spacing: Theme.spacing-xs;
+                    vertical-stretch: 0;
+                    Text {
+                        text: @tr("Add your music");
+                        color: Theme.text;
+                        font-size: Theme.font-xl;
+                        font-weight: 750;
+                    }
+                    Text {
+                        text: root.folders.length > 0
+                            ? @tr("These folders on this computer contain music. Pick one to add it to your library — it stays watched, so new files show up on their own.")
+                            : @tr("No music was found in the usual places. Choose a folder to add it to your library — it stays watched, so new files show up on their own.");
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-sm;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if root.folders.length > 0 : ListView {
+                    vertical-stretch: 0;
+                    height: root.list-height;
+
+                    for folder in root.folders : Rectangle {
+                        height: root.row-height;
+                        background: entry-touch.has-hover ? Theme.surface-hover : Theme.surface;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: entry-touch.has-hover ? Theme.accent.with-alpha(0.35) : Theme.border;
+
+                        HorizontalLayout {
+                            width: 100%;
+                            height: 100%;
+                            padding-left: Theme.spacing-md;
+                            padding-right: Theme.spacing-md;
+                            spacing: Theme.spacing-md;
+
+                            Rectangle {
+                                width: 26px;
+                                horizontal-stretch: 0;
+                                SvgIcon { icon: "folder-plus"; size: Theme.icon-md; color: Theme.accent; }
+                            }
+
+                            // The folder name carries the meaning; the full
+                            // path sits underneath, where eliding it is
+                            // harmless.
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 1px;
+                                Text {
+                                    text: folder.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-sm;
+                                    font-weight: 650;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: folder.path;
+                                    color: Theme.text-muted;
+                                    font-size: Theme.font-xs;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        entry-touch := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            clicked => { root.folder-chosen(folder.path); }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    vertical-stretch: 0;
+                    alignment: end;
+                    spacing: Theme.spacing-sm;
+
+                    Rectangle {
+                        width: skip-label.width + 32px;
+                        height: 40px;
+                        background: skip-touch.has-hover ? Theme.surface-hover : Theme.surface-raised;
+                        border-radius: Theme.radius-round;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        skip-label := Text {
+                            text: @tr("Not now");
+                            color: Theme.text;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        skip-touch := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            clicked => { root.dismissed(); }
+                        }
+                    }
+
+                    Rectangle {
+                        width: browse-label.width + 32px;
+                        height: 40px;
+                        background: browse-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                        border-radius: Theme.radius-round;
+                        browse-label := Text {
+                            text: @tr("Choose folder…");
+                            color: Theme.on-accent;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        browse-touch := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            clicked => { root.browse(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

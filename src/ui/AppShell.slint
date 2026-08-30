@@ -11,6 +11,7 @@ import { LibraryView } from "./views/LibraryView.slint";
 import { IconButton, ControlSize } from "./components/controls/IconButton.slint";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog.slint";
 import { TrackMenu } from "./components/dialogs/TrackMenu.slint";
+import { MusicSourcesDialog } from "./components/dialogs/MusicSourcesDialog.slint";
 
 export component AppShell {
     // The responsive breakpoints below read `root.width`, so the shell must not
@@ -23,6 +24,11 @@ export component AppShell {
     preferred-height: 840px;
     max-width: 100000px;
     max-height: 100000px;
+    // The stretch factors are part of layoutinfo too: leaving them to be
+    // computed from the children let the window's constraints depend on the
+    // header's `is-compact` conditional, which depends on the width again.
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
 
     property <LayoutMode> layout-mode: root.width < Responsive.compact-max ? LayoutMode.compact : root.width < Responsive.desktop-min ? LayoutMode.medium : LayoutMode.desktop;
     property <VerticalDensity> vertical-density: root.height < Responsive.short-height-max ? VerticalDensity.short : root.height >= Responsive.tall-height-min ? VerticalDensity.tall : VerticalDensity.normal;
@@ -81,6 +87,33 @@ export component AppShell {
             background: Theme.accent-muted;
             Rectangle { width: 6px; height: 6px; x: parent.width / 2 - 92px; border-radius: 3px; background: Theme.accent; }
             Text { text: @tr("Scanning music…") + "  " + AppState.scanned-track-count; color: Theme.text; font-size: Theme.font-sm; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+        }
+
+        if !AppState.is-scanning && AppState.show-scan-summary : Rectangle {
+            min-height: 38px;
+            background: Theme.accent-muted;
+            HorizontalLayout {
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-sm;
+                spacing: Theme.spacing-sm;
+                Text {
+                    text: AppState.last-added-count == 0 && AppState.last-removed-count == 0
+                        ? @tr("Library is up to date")
+                        : @tr("Library updated: {} added, {} removed", AppState.last-added-count, AppState.last-removed-count);
+                    color: Theme.text;
+                    font-size: Theme.font-sm;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                IconButton {
+                    icon: "close";
+                    control-size: ControlSize.xs;
+                    tooltip: @tr("Dismiss");
+                    accessible-label: @tr("Dismiss");
+                    clicked => { AppState.dismiss-scan-summary(); }
+                }
+            }
         }
 
         Rectangle {
@@ -163,6 +196,8 @@ export component AppShell {
             }
 
             if root.confirm-clear-visible : ConfirmDialog {
+                width: 100%;
+                height: 100%;
                 show: true;
                 title: @tr("Clear playlist?");
                 message: @tr("This will remove all songs from the current playlist. Your music files will not be deleted.");
@@ -172,6 +207,20 @@ export component AppShell {
                     root.confirm-clear-visible = false;
                     PlayerState.clear-playlist();
                 }
+            }
+
+            // A component instance keeps its preferred size unless told
+            // otherwise, and this one's content is sized as a percentage of
+            // it — so without an explicit size the overlay collapses to
+            // nothing and never appears.
+            MusicSourcesDialog {
+                width: 100%;
+                height: 100%;
+                show: AppState.show-music-sources;
+                folders: AppState.suggested-folders;
+                folder-chosen(path) => { AppState.add-folder-path(path); }
+                browse => { PlayerState.add-song(@tr("Select a Folder")); }
+                dismissed => { AppState.dismiss-music-sources(); }
             }
 
             if root.menu-index >= 0 : TrackMenu {

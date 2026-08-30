@@ -13,8 +13,9 @@ export component AlbumArt {
     // Callbacks.
     callback clicked();
     
-    // State.
-    property <bool> is-hovered: false;
+    // State. `has-hover` is authoritative; manual pointer-event handling left
+    // the overlay stuck visible after the mouse left the artwork.
+    property <bool> is-hovered: touch-input.has-hover || touch.has-focus;
     property <angle> rotation: 0deg;
     
     width: root.size;
@@ -88,17 +89,29 @@ export component AlbumArt {
             transform-rotation: root.rotation;
         }
         
-        // Hover overlay with a play/pause SVG icon.
+        // Hover overlay with a play/pause SVG icon. Only visible while
+        // hovering or via keyboard focus so the artwork stays clean at rest.
         if root.show-overlay && root.is-hovered : Rectangle {
-            background: Theme.overlay.with-alpha(0.72);
-            
-            SvgIcon {
-                icon: root.is-playing ? "pause" : "play";
-                size: root.size * 0.25;
-                color: Theme.on-accent;
+            background: Theme.overlay.with-alpha(0.68);
+            animate background { duration: 180ms; easing: ease-out; }
+            animate opacity { duration: 180ms; easing: ease-out; }
+
+            Rectangle {
+                width: 72px;
+                height: 72px;
+                border-radius: 36px;
+                background: Theme.surface.with-alpha(0.18);
+                border-width: 1px;
+                border-color: Theme.on-accent.with-alpha(0.12);
+                drop-shadow-blur: 18px;
+                drop-shadow-color: Theme.shadow.with-alpha(0.6);
+
+                SvgIcon {
+                    icon: root.is-playing ? "pause" : "play";
+                    size: root.size * 0.12;
+                    color: Theme.on-accent;
+                }
             }
-            
-            animate background { duration: 200ms; }
         }
         
         // Interaction area with both pointer and keyboard activation.
@@ -121,14 +134,6 @@ export component AlbumArt {
                 height: 100%;
                 clicked => {
                     root.clicked();
-                }
-
-                pointer-event(event) => {
-                    if event.kind == PointerEventKind.move {
-                        root.is-hovered = true;
-                    } else if event.kind == PointerEventKind.cancel {
-                        root.is-hovered = false;
-                    }
                 }
             }
         }

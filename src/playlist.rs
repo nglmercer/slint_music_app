@@ -206,11 +206,17 @@ impl PlaylistManager {
     }
 
     /// Replace metadata without needlessly interrupting a currently loaded
-    /// track when a folder scan only appends new songs.
+    /// track when a folder scan only appends songs.
+    ///
+    /// The current track is followed by *path*, not by index: a rescan that
+    /// removes a file earlier in the list shifts every index after it, and
+    /// matching on index would silently cut playback over to a different song.
     pub fn replace_songs(&mut self, songs: Vec<Song>) {
-        let old_path = self.current_song().map(|song| song.path.as_str());
-        let new_path = songs.get(self.current_index).map(|song| song.path.as_str());
-        let preserve_current = self.track_loaded && old_path.is_some() && old_path == new_path;
+        let old_path = self.current_song().map(|song| song.path.clone());
+        let new_index = old_path
+            .as_deref()
+            .and_then(|path| songs.iter().position(|song| song.path == path));
+        let preserve_current = self.track_loaded && new_index.is_some();
 
         if !preserve_current {
             self.stop_backend();
@@ -220,7 +226,11 @@ impl PlaylistManager {
         if self.songs.is_empty() {
             self.current_index = 0;
         } else {
-            self.current_index = self.current_index.min(self.songs.len() - 1);
+            self.current_index = new_index.unwrap_or_else(|| {
+                // The track is gone; stay at the same position in the list so
+                // the selection lands on whatever took its place.
+                self.current_index.min(self.songs.len() - 1)
+            });
         }
 
         if !preserve_current {
