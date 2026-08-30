@@ -1,0 +1,19 @@
+export enum LayoutMode {
+    compact,
+    medium,
+    desktop,
+}
+
+export enum VerticalDensity {
+    short,
+    normal,
+    tall,
+}
+
+export global Responsive {
+    in-out property <length> compact-max: 700px;
+    in-out property <length> desktop-min: 1200px;
+
+    in-out property <length> short-height-max: 680px;
+    in-out property <length> tall-height-min: 900px;
+}

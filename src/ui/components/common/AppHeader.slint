@@ -1,14 +1,17 @@
 import { Theme } from "../../globals/Theme.slint";
+import { LayoutMode } from "../../globals/Responsive.slint";
 import { AppState, AppView } from "../../globals/AppState.slint";
-import { IconButton, ButtonVariant } from "./../controls/IconButton.slint";
+import { IconButton, ButtonVariant, ControlSize } from "./../controls/IconButton.slint";
 
 export component AppHeader {
     in property <AppView> current-view: AppState.current-view;
-    // Provided by the shell. Deriving it from `root.width` here would make the
-    // header's size constraints depend on its own width - a binding loop.
-    in property <bool> compact: false;
+    in property <LayoutMode> layout-mode: LayoutMode.desktop;
+    // Deprecated — use layout-mode instead.
+    in property <bool> compact: root.layout-mode == LayoutMode.compact;
     callback navigate(AppView);
     callback add-song(string);
+
+    private property <bool> is-compact: root.layout-mode == LayoutMode.compact;
 
     min-height: Theme.header-height;
     max-height: Theme.header-height;
@@ -30,8 +33,8 @@ export component AppHeader {
         HorizontalLayout {
             width: 100%;
             height: 100%;
-            padding-left: root.compact ? Theme.spacing-sm : Theme.spacing-xl;
-            padding-right: root.compact ? Theme.spacing-sm : Theme.spacing-xl;
+            padding-left: root.is-compact ? Theme.page-padding-compact : Theme.page-padding-desktop;
+            padding-right: root.is-compact ? Theme.page-padding-compact : Theme.page-padding-desktop;
             spacing: Theme.spacing-sm;
             alignment: space-between;
 
@@ -41,8 +44,7 @@ export component AppHeader {
 
                 IconButton {
                     icon: "logo";
-                    size: 42px;
-                    icon-size: 23px;
+                    control-size: ControlSize.large;
                     variant: ButtonVariant.secondary;
                     tooltip: @tr("Player");
                     accessible-label: @tr("Player");
@@ -50,7 +52,7 @@ export component AppHeader {
                     clicked => { root.navigate(AppView.player); }
                 }
 
-                if !root.compact : Text {
+                if !root.is-compact : Text {
                     text: @tr("Music Player");
                     color: Theme.text;
                     font-size: Theme.font-sm;
@@ -67,8 +69,7 @@ export component AppHeader {
 
                 IconButton {
                     icon: "queue";
-                    size: 38px;
-                    icon-size: 19px;
+                    control-size: ControlSize.medium;
                     tooltip: @tr("Playlist");
                     accessible-label: @tr("Playlist");
                     active: root.current-view == AppView.playlist;
@@ -77,8 +78,7 @@ export component AppHeader {
 
                 IconButton {
                     icon: "library";
-                    size: 38px;
-                    icon-size: 19px;
+                    control-size: ControlSize.medium;
                     tooltip: @tr("Library");
                     accessible-label: @tr("Library");
                     active: root.current-view == AppView.library;
@@ -87,8 +87,7 @@ export component AppHeader {
 
                 IconButton {
                     icon: "search";
-                    size: 38px;
-                    icon-size: 19px;
+                    control-size: ControlSize.medium;
                     tooltip: @tr("Search");
                     accessible-label: @tr("Search");
                     active: root.current-view == AppView.search;
@@ -97,8 +96,7 @@ export component AppHeader {
 
                 IconButton {
                     icon: "folder-plus";
-                    size: 38px;
-                    icon-size: 19px;
+                    control-size: ControlSize.medium;
                     tooltip: @tr("Add music");
                     accessible-label: @tr("Add music");
                     clicked => { root.add-song(@tr("Select a Folder")); }
@@ -106,8 +104,7 @@ export component AppHeader {
 
                 IconButton {
                     icon: "settings";
-                    size: 38px;
-                    icon-size: 19px;
+                    control-size: ControlSize.medium;
                     tooltip: @tr("Settings");
                     accessible-label: @tr("Settings");
                     active: root.current-view == AppView.settings;

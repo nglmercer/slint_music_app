@@ -1,4 +1,5 @@
 import { Theme } from "./globals/Theme.slint";
+import { Responsive, LayoutMode, VerticalDensity } from "./globals/Responsive.slint";
 import { PlayerState } from "./globals/PlayerState.slint";
 import { AppState, AppView, AppError } from "./globals/AppState.slint";
 import { AppHeader } from "./components/common/AppHeader.slint";
@@ -7,7 +8,7 @@ import { Playlist } from "./components/navigation/Playlist.slint";
 import { SearchView } from "./components/navigation/SearchView.slint";
 import { SettingsView } from "./views/SettingsView.slint";
 import { LibraryView } from "./views/LibraryView.slint";
-import { IconButton } from "./components/controls/IconButton.slint";
+import { IconButton, ControlSize } from "./components/controls/IconButton.slint";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog.slint";
 import { TrackMenu } from "./components/dialogs/TrackMenu.slint";
 
@@ -23,10 +24,18 @@ export component AppShell {
     max-width: 100000px;
     max-height: 100000px;
 
-    property <bool> narrow-layout: root.width < 700px;
-    property <bool> medium-layout: root.width >= 700px && root.width < 1200px;
-    property <bool> wide-layout: root.width >= 1200px;
-    property <length> player-width: root.wide-layout ? root.width - Theme.sidebar-width : root.width;
+    property <LayoutMode> layout-mode: root.width < Responsive.compact-max ? LayoutMode.compact : root.width < Responsive.desktop-min ? LayoutMode.medium : LayoutMode.desktop;
+    property <VerticalDensity> vertical-density: root.height < Responsive.short-height-max ? VerticalDensity.short : root.height >= Responsive.tall-height-min ? VerticalDensity.tall : VerticalDensity.normal;
+
+    // Convenience booleans for local readability.
+    property <bool> is-compact: root.layout-mode == LayoutMode.compact;
+    property <bool> is-desktop: root.layout-mode == LayoutMode.desktop;
+    // Backwards-compat shims — prefer layout-mode/vertical-density in new code.
+    property <bool> narrow-layout: root.is-compact;
+    property <bool> medium-layout: root.layout-mode == LayoutMode.medium;
+    property <bool> wide-layout: root.is-desktop;
+
+    property <length> player-width: root.is-desktop ? root.width - Theme.sidebar-width : root.width;
     property <bool> confirm-clear-visible: false;
     property <int> menu-index: -1;
 
@@ -36,7 +45,7 @@ export component AppShell {
         spacing: 0px;
         AppHeader {
             current-view: AppState.current-view;
-            compact: root.narrow-layout;
+            layout-mode: root.layout-mode;
             navigate(view) => { AppState.change-view(view); }
             add-song(title) => { PlayerState.add-song(title); }
         }
@@ -63,7 +72,7 @@ export component AppShell {
                     horizontal-stretch: 1;
                     vertical-alignment: center;
                 }
-                IconButton { icon: "close"; size: 30px; icon-size: 14px; tooltip: @tr("Dismiss"); accessible-label: @tr("Dismiss"); clicked => { AppState.dismiss-error(); } }
+                IconButton { icon: "close"; control-size: ControlSize.xs; tooltip: @tr("Dismiss"); accessible-label: @tr("Dismiss"); clicked => { AppState.dismiss-error(); } }
             }
         }
 
@@ -90,11 +99,12 @@ export component AppShell {
                 PlayerView {
                     horizontal-stretch: 1;
                     available-width: root.player-width;
-                    compact-layout: !root.wide-layout;
+                    layout-mode: root.layout-mode;
+                    vertical-density: root.vertical-density;
                     show-queue => { AppState.change-view(AppView.playlist); }
                 }
 
-                if root.wide-layout : Rectangle {
+                if root.is-desktop : Rectangle {
                     width: Theme.sidebar-width;
                     horizontal-stretch: 0;
                     background: Theme.surface-soft;
@@ -115,29 +125,21 @@ export component AppShell {
                 }
             }
 
-            if AppState.current-view == AppView.playlist : HorizontalLayout {
+            if AppState.current-view == AppView.playlist : Playlist {
                 width: 100%;
                 height: 100%;
-                padding-left: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
-                padding-right: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
-                alignment: center;
-                padding-top: Theme.spacing-xl;
-                padding-bottom: Theme.spacing-xl;
-
-                Playlist {
-                    // `width: 100%` would win over `max-width`, so clamp here.
-                    width: min(parent.width - 2 * (root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl), Theme.content-wide-width);
-                    height: 100%;
-                    song-selected(index) => { PlayerState.select-track(index); }
-                    add-song(title) => { PlayerState.add-song(title); }
-                    clear-playlist => { root.confirm-clear-visible = true; }
-                    track-options(index) => { root.menu-index = index; }
-                }
+                layout-mode: root.layout-mode;
+                show-header: true;
+                song-selected(index) => { PlayerState.select-track(index); }
+                add-song(title) => { PlayerState.add-song(title); }
+                clear-playlist => { root.confirm-clear-visible = true; }
+                track-options(index) => { root.menu-index = index; }
             }
 
             if AppState.current-view == AppView.search : SearchView {
                 width: 100%;
                 height: 100%;
+                layout-mode: root.layout-mode;
                 search-query: AppState.search-query;
                 search-results: AppState.search-results;
                 is-searching: AppState.search-loading;
@@ -156,6 +158,7 @@ export component AppShell {
             if AppState.current-view == AppView.settings : SettingsView {
                 width: 100%;
                 height: 100%;
+                layout-mode: root.layout-mode;
                 back => { AppState.change-view(AppView.player); }
             }
 

@@ -1,4 +1,5 @@
 import { Theme } from "../../globals/Theme.slint";
+import { LayoutMode } from "../../globals/Responsive.slint";
 import { Song } from "../../globals/PlayerState.slint";
 import { SongItem } from "../display/SongItem.slint";
 import { SearchField } from "../common/SearchField.slint";
@@ -9,20 +10,23 @@ export component SearchView {
     in property <string> search-query: "";
     in property <[Song]> search-results: [];
     in property <bool> is-searching: false;
-    property <bool> narrow-layout: root.width < 700px;
+    in property <LayoutMode> layout-mode: LayoutMode.desktop;
 
     callback search(string);
     callback result-clicked(int);
 
+    property <length> page-padding: root.layout-mode == LayoutMode.compact ? Theme.page-padding-compact :
+        root.layout-mode == LayoutMode.medium ? Theme.page-padding-medium : Theme.page-padding-desktop;
+
     HorizontalLayout {
         width: 100%;
         height: 100%;
-        padding-left: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
-        padding-right: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
+        padding-left: root.page-padding;
+        padding-right: root.page-padding;
         alignment: center;
 
         VerticalLayout {
-            width: min(parent.width - 2 * (root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl), Theme.content-wide-width);
+            width: min(parent.width - 2 * root.page-padding, Theme.content-wide-width);
             height: 100%;
             spacing: Theme.spacing-md;
             padding-top: Theme.spacing-xl;

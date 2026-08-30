@@ -1,4 +1,5 @@
 import { Theme } from "../../globals/Theme.slint";
+import { LayoutMode, VerticalDensity } from "../../globals/Responsive.slint";
 import { PlayerState } from "../../globals/PlayerState.slint";
 import { AlbumArt } from "../display/AlbumArt.slint";
 import { TrackInfo } from "../display/TrackInfo.slint";
@@ -6,11 +7,14 @@ import { ProgressBar } from "../controls/ProgressBar.slint";
 import { TimeDisplay } from "../display/TimeDisplay.slint";
 import { PlaybackControls } from "./PlaybackControls.slint";
 import { VolumeControl } from "../controls/VolumeControl.slint";
-import { IconButton } from "../controls/IconButton.slint";
+import { IconButton, ControlSize } from "../controls/IconButton.slint";
 
 export component PlayerView {
     callback show-queue();
-    in property <bool> compact-layout: false;
+    in property <LayoutMode> layout-mode: LayoutMode.desktop;
+    in property <VerticalDensity> vertical-density: VerticalDensity.normal;
+    // Deprecated — use layout-mode instead.
+    in property <bool> compact-layout: root.layout-mode == LayoutMode.compact;
 
     // Custom components otherwise keep the preferred size of their children
     // when placed in the AppShell's horizontal split layout.
@@ -27,10 +31,24 @@ export component PlayerView {
     // own size constraints depend on its children - a binding loop.
     in property <length> available-width: 900px;
 
-    property <length> side-padding: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
-    // `width: 100%` on a child wins over `max-width`, so the readable column is
-    // clamped explicitly instead.
-    property <length> content-width: max(200px, min(root.available-width - 2 * root.side-padding, Theme.player-content-width));
+    // --- Centralized responsive values ---
+    property <length> page-padding: root.layout-mode == LayoutMode.compact ? Theme.page-padding-compact :
+        root.layout-mode == LayoutMode.medium ? Theme.page-padding-medium : Theme.page-padding-desktop;
+    property <length> vertical-padding: root.vertical-density == VerticalDensity.short ? Theme.spacing-md :
+        root.layout-mode == LayoutMode.compact ? Theme.spacing-md : Theme.spacing-xl;
+    property <length> layout-spacing: root.vertical-density == VerticalDensity.short ? 8px :
+        root.layout-mode == LayoutMode.compact ? 12px : 20px;
+    property <length> art-size: root.vertical-density == VerticalDensity.short ? Theme.player-art-short :
+        root.layout-mode == LayoutMode.compact ? Theme.player-art-compact :
+        root.layout-mode == LayoutMode.medium ? Theme.player-art-medium : Theme.player-art-desktop;
+    property <length> title-size: root.layout-mode == LayoutMode.compact ? Theme.font-xl : Theme.font-2xl;
+    property <length> artist-size: root.layout-mode == LayoutMode.compact ? Theme.font-md : Theme.font-lg;
+    property <length> main-button-size: root.layout-mode == LayoutMode.compact ? Theme.control-xl : Theme.control-2xl;
+    property <length> secondary-button-size: root.layout-mode == LayoutMode.compact ? 40px : Theme.control-lg;
+    property <length> volume-container-width: root.layout-mode == LayoutMode.compact ? 236px : 298px;
+    property <length> volume-slider-width: root.layout-mode == LayoutMode.compact ? 98px : 150px;
+
+    property <length> content-width: max(200px, min(root.available-width - 2 * root.page-padding, Theme.player-content-width));
 
     Rectangle {
         width: 100%;
@@ -42,27 +60,29 @@ export component PlayerView {
     VerticalLayout {
         width: 100%;
         height: 100%;
-        padding-left: root.side-padding;
-        padding-right: root.side-padding;
-        padding-top: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
-        padding-bottom: root.compact-layout ? Theme.spacing-md : Theme.spacing-xl;
-        spacing: root.compact-layout ? 12px : 20px;
+        padding-left: root.page-padding;
+        padding-right: root.page-padding;
+        padding-top: root.vertical-padding;
+        padding-bottom: root.vertical-padding;
+        spacing: root.layout-spacing;
         alignment: center;
         cross-axis-alignment: center;
 
         AlbumArt {
-            size: min(root.compact-layout ? 206px : 306px, root.content-width);
+            size: min(root.art-size, root.content-width);
             is-playing: PlayerState.is-playing;
+            cover-image: PlayerState.current-cover-image;
             clicked => { PlayerState.toggle-play(); }
         }
 
         TrackInfo {
             width: root.content-width;
-            title-size: root.compact-layout ? Theme.font-xl : Theme.font-2xl;
-            artist-size: root.compact-layout ? Theme.font-md : Theme.font-lg;
+            title-size: root.title-size;
+            artist-size: root.artist-size;
             title: PlayerState.current-title;
             artist: PlayerState.current-artist;
             album: PlayerState.current-album;
+            show-album: root.vertical-density != VerticalDensity.short;
         }
 
         VerticalLayout {
@@ -83,8 +103,9 @@ export component PlayerView {
             is-playing: PlayerState.is-playing;
             is-shuffle: PlayerState.is-shuffle;
             repeat-mode: PlayerState.repeat-mode;
-            main-button-size: root.compact-layout ? 52px : 64px;
-            secondary-button-size: root.compact-layout ? 40px : 46px;
+            layout-mode: root.layout-mode;
+            main-button-size: root.main-button-size;
+            secondary-button-size: root.secondary-button-size;
             play-pause => { PlayerState.toggle-play(); }
             previous => { PlayerState.previous-track(); }
             next => { PlayerState.next-track(); }
@@ -96,7 +117,7 @@ export component PlayerView {
             spacing: Theme.spacing-sm;
             alignment: center;
             Rectangle {
-                width: min(root.compact-layout ? 236px : 298px, root.content-width - 46px);
+                width: min(root.volume-container-width, root.content-width - Theme.control-md);
                 height: 50px;
                 background: Theme.surface-soft.with-alpha(0.90);
                 border-radius: Theme.radius-round;
@@ -107,15 +128,14 @@ export component PlayerView {
                     y: (parent.height - self.height) / 2;
                     volume: PlayerState.volume;
                     is-muted: PlayerState.is-muted;
-                    slider-width: root.compact-layout ? 98px : 150px;
+                    slider-width: root.volume-slider-width;
                     volume-changed(value) => { PlayerState.set-volume(value); }
                     toggle-mute => { PlayerState.toggle-mute(); }
                 }
             }
             IconButton {
                 icon: "library";
-                size: 38px;
-                icon-size: 18px;
+                control-size: ControlSize.medium;
                 tooltip: @tr("Show playlist");
                 accessible-label: @tr("Show playlist");
                 clicked => { root.show-queue(); }

@@ -1,11 +1,13 @@
 import { Theme } from "../../globals/Theme.slint";
+import { LayoutMode } from "../../globals/Responsive.slint";
 import { PlayerState, RepeatMode } from "../../globals/PlayerState.slint";
-import { IconButton, ButtonVariant } from "../controls/IconButton.slint";
+import { IconButton, ButtonVariant, ControlSize } from "../controls/IconButton.slint";
 
 export component PlaybackControls {
     in property <bool> is-playing: PlayerState.is-playing;
     in property <bool> is-shuffle: PlayerState.is-shuffle;
     in property <RepeatMode> repeat-mode: PlayerState.repeat-mode;
+    in property <LayoutMode> layout-mode: LayoutMode.desktop;
     in property <length> main-button-size: 64px;
     in property <length> secondary-button-size: 46px;
 
@@ -52,8 +54,7 @@ export component PlaybackControls {
             alignment: center;
             IconButton {
                 icon: "shuffle";
-                size: 38px;
-                icon-size: 17px;
+                control-size: ControlSize.medium;
                 active: root.is-shuffle;
                 tooltip: root.is-shuffle ? @tr("Shuffle on") : @tr("Shuffle off");
                 accessible-label: root.is-shuffle ? @tr("Shuffle on") : @tr("Shuffle off");
@@ -61,8 +62,7 @@ export component PlaybackControls {
             }
             IconButton {
                 icon: "repeat";
-                size: 38px;
-                icon-size: 17px;
+                control-size: ControlSize.medium;
                 active: root.repeat-mode != RepeatMode.off;
                 tooltip: root.repeat-mode == RepeatMode.one ? @tr("Repeat one") : root.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat off");
                 accessible-label: root.repeat-mode == RepeatMode.one ? @tr("Repeat one") : root.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat off");

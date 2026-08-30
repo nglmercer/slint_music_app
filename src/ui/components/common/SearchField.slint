@@ -1,6 +1,6 @@
 import { Theme } from "../../globals/Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
-import { IconButton } from "../controls/IconButton.slint";
+import { IconButton, ControlSize } from "../controls/IconButton.slint";
 
 export component SearchField {
     in-out property <string> query: "";
@@ -71,8 +71,7 @@ export component SearchField {
 
             if root.query != "" : IconButton {
                 icon: "close";
-                size: 30px;
-                icon-size: 15px;
+                control-size: ControlSize.xs;
                 tooltip: @tr("Clear search");
                 accessible-label: @tr("Clear search");
                 clicked => {

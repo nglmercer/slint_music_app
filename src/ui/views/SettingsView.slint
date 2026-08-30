@@ -1,22 +1,26 @@
 import { Theme } from "../globals/Theme.slint";
+import { LayoutMode } from "../globals/Responsive.slint";
 import { AppState, Accent, Language } from "../globals/AppState.slint";
-import { IconButton } from "../components/controls/IconButton.slint";
+import { IconButton, ControlSize } from "../components/controls/IconButton.slint";
 import { ThemeSelector } from "../components/settings/ThemeSelector.slint";
 import { LanguageSelector } from "../components/settings/LanguageSelector.slint";
 
 export component SettingsView {
     callback back();
-    property <bool> narrow-layout: root.width < 700px;
+    in property <LayoutMode> layout-mode: LayoutMode.desktop;
+
+    property <length> page-padding: root.layout-mode == LayoutMode.compact ? Theme.page-padding-compact :
+        root.layout-mode == LayoutMode.medium ? Theme.page-padding-medium : Theme.page-padding-desktop;
 
     HorizontalLayout {
         width: 100%;
         height: 100%;
-        padding-left: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
-        padding-right: root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl;
+        padding-left: root.page-padding;
+        padding-right: root.page-padding;
         alignment: center;
 
         VerticalLayout {
-            width: min(parent.width - 2 * (root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl), 820px);
+            width: min(parent.width - 2 * root.page-padding, 820px);
             height: 100%;
             padding-top: Theme.spacing-xl;
             padding-bottom: Theme.spacing-xl;
@@ -27,8 +31,7 @@ export component SettingsView {
                 alignment: start;
                 IconButton {
                     icon: "arrow-left";
-                    size: 38px;
-                    icon-size: 18px;
+                    control-size: ControlSize.medium;
                     tooltip: @tr("Back");
                     accessible-label: @tr("Back");
                     clicked => { root.back(); }

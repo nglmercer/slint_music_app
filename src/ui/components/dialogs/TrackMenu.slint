@@ -1,5 +1,5 @@
 import { Theme } from "../../globals/Theme.slint";
-import { IconButton } from "../controls/IconButton.slint";
+import { IconButton, ControlSize } from "../controls/IconButton.slint";
 
 export component TrackMenu {
     in property <bool> show: false;
@@ -25,7 +25,7 @@ export component TrackMenu {
                 padding-left: Theme.spacing-sm;
                 spacing: Theme.spacing-sm;
                 Text { text: root.track-title; color: Theme.text; font-size: Theme.font-sm; overflow: elide; horizontal-stretch: 1; }
-                IconButton { icon: "close"; size: 28px; icon-size: 14px; tooltip: @tr("Close"); accessible-label: @tr("Close"); clicked => { root.dismissed(); } }
+                IconButton { icon: "close"; control-size: ControlSize.xs; tooltip: @tr("Close"); accessible-label: @tr("Close"); clicked => { root.dismissed(); } }
             }
             Rectangle {
                 height: 40px;

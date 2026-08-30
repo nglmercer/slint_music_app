@@ -1,5 +1,5 @@
 import { Theme } from "../../globals/Theme.slint";
-import { IconButton } from "./IconButton.slint";
+import { IconButton, ControlSize } from "./IconButton.slint";
 
 export component VolumeControl {
     // Properties.
@@ -22,9 +22,9 @@ export component VolumeControl {
     // Button + spacing + slider + spacing + percentage label. Leaving the
     // spacing out made the inner layout overflow its own bounds.
     width: root.show-slider
-        ? 40px + Theme.spacing-sm + root.slider-width + Theme.spacing-sm + 40px
-        : 40px;
-    height: 44px;
+        ? Theme.control-sm + Theme.spacing-sm + root.slider-width + Theme.spacing-sm + 40px
+        : Theme.control-sm;
+    height: Theme.control-sm + 10px;
     
     HorizontalLayout {
         spacing: Theme.spacing-sm;
@@ -33,8 +33,7 @@ export component VolumeControl {
         // Volume button.
         IconButton {
             icon: root.volume-icon;
-            size: 40px;
-            icon-size: 18px;
+            control-size: ControlSize.sm;
             tooltip: root.is-muted ? @tr("Unmute") : @tr("Mute");
             accessible-label: root.is-muted ? @tr("Unmute") : @tr("Mute");
             clicked => {

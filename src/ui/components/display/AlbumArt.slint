@@ -1,6 +1,5 @@
 // AlbumArt.slint - Album artwork presentation.
 import { Theme } from "../../globals/Theme.slint";
-import { PlayerState } from "../../globals/PlayerState.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
 
 export component AlbumArt {
@@ -9,6 +8,7 @@ export component AlbumArt {
     in property <bool> is-playing: false;
     in property <bool> show-vinyl-effect: true;
     in property <bool> show-overlay: true;
+    in property <image> cover-image;
     
     // Callbacks.
     callback clicked();
@@ -46,20 +46,20 @@ export component AlbumArt {
         
         // Runtime artwork. EMPTY_IMAGE has zero dimensions and selects the
         // fallback branch below.
-        if PlayerState.current-cover-image.width > 0 && PlayerState.current-cover-image.height > 0 : Rectangle {
+        if root.cover-image.width > 0 && root.cover-image.height > 0 : Rectangle {
             width: 100%;
             height: 100%;
-            
+
             Image {
                 width: 100%;
                 height: 100%;
-                source: PlayerState.current-cover-image;
+                source: root.cover-image;
                 image-fit: cover;
             }
         }
 
         // SVG fallback when no artwork is loaded.
-        if PlayerState.current-cover-image.width <= 0 || PlayerState.current-cover-image.height <= 0 : Rectangle {
+        if root.cover-image.width <= 0 || root.cover-image.height <= 0 : Rectangle {
             width: 100%;
             height: 100%;
             background: @linear-gradient(145deg, Theme.surface-hover 0%, Theme.surface 100%);

@@ -1,6 +1,6 @@
 import { Theme } from "../../globals/Theme.slint";
 import { SvgIcon } from "../../assets/icons/Icons.slint";
-import { IconButton } from "../controls/IconButton.slint";
+import { IconButton, ControlSize } from "../controls/IconButton.slint";
 
 export component SongItem {
     in property <int> index: 0;
@@ -120,8 +120,7 @@ export component SongItem {
 
             if root.show-options : IconButton {
                 icon: "more-horizontal";
-                size: 34px;
-                icon-size: 18px;
+                control-size: ControlSize.sm;
                 tooltip: @tr("Track options");
                 accessible-label: @tr("Track options for") + " " + root.title;
                 clicked => { root.options-clicked(); }

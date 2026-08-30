@@ -9,10 +9,21 @@ export enum ButtonVariant {
     danger,
 }
 
+export enum ControlSize {
+    xs,
+    sm,
+    medium,
+    large,
+    xl,
+    xxl,
+}
+
 export component IconButton {
     in property <string> icon: "play";
-    in property <length> size: 44px;
-    in property <length> icon-size: 20px;
+    in property <ControlSize> control-size: ControlSize.medium;
+    // Low-level overrides — use control-size by default.
+    in property <length> size: 0px;
+    in property <length> icon-size: 0px;
     in property <ButtonVariant> variant: ButtonVariant.ghost;
     in property <bool> active: false;
     in property <bool> disabled: false;
@@ -33,18 +44,34 @@ export component IconButton {
         root.hovered ? Theme.surface-hover :
         root.variant == ButtonVariant.secondary ? Theme.surface-raised : transparent;
 
+    // Resolve semantic control-size to theme tokens unless explicit size overrides.
+    property <length> resolved-size: root.size > 0px ? root.size :
+        root.control-size == ControlSize.xs ? Theme.control-xs :
+        root.control-size == ControlSize.sm ? Theme.control-sm :
+        root.control-size == ControlSize.large ? Theme.control-lg :
+        root.control-size == ControlSize.xl ? Theme.control-xl :
+        root.control-size == ControlSize.xxl ? Theme.control-2xl :
+        Theme.control-md;
+    property <length> resolved-icon-size: root.icon-size > 0px ? root.icon-size :
+        root.control-size == ControlSize.xs ? Theme.icon-xs :
+        root.control-size == ControlSize.sm ? Theme.icon-sm :
+        root.control-size == ControlSize.large ? Theme.icon-sm :
+        root.control-size == ControlSize.xl ? Theme.icon-md :
+        root.control-size == ControlSize.xxl ? Theme.icon-lg :
+        Theme.icon-sm;
+
     // Pinned to the icon size so a surrounding layout cannot stretch the
     // button, and the visual stays centred if it does get extra room.
-    min-width: root.size;
-    min-height: root.size;
-    max-width: root.size;
-    max-height: root.size;
+    min-width: root.resolved-size;
+    min-height: root.resolved-size;
+    max-width: root.resolved-size;
+    max-height: root.resolved-size;
 
     Rectangle {
         x: (parent.width - self.width) / 2;
-        width: root.size;
-        height: root.size;
-        border-radius: root.size / 2;
+        width: root.resolved-size;
+        height: root.resolved-size;
+        border-radius: root.resolved-size / 2;
         background: root.fill;
         border-width: focus-scope.has-focus ? 2px : root.variant == ButtonVariant.secondary ? 1px : 0px;
         border-color: focus-scope.has-focus ? Theme.focus-ring : Theme.border;
@@ -57,7 +84,7 @@ export component IconButton {
 
         SvgIcon {
             icon: root.icon;
-            size: root.icon-size;
+            size: root.resolved-icon-size;
             color: root.foreground;
         }
 

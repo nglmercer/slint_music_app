@@ -1,0 +1,21 @@
+import { Theme } from "../../globals/Theme.slint";
+import { LayoutMode } from "../../globals/Responsive.slint";
+
+export component PageContainer {
+    in property <LayoutMode> layout-mode: LayoutMode.desktop;
+    in property <length> max-content-width: Theme.content-wide-width;
+    in property <bool> center: true;
+
+    property <length> resolved-horizontal-padding: root.layout-mode == LayoutMode.compact ? Theme.page-padding-compact :
+        root.layout-mode == LayoutMode.medium ? Theme.page-padding-medium : Theme.page-padding-desktop;
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: root.resolved-horizontal-padding;
+        padding-right: root.resolved-horizontal-padding;
+        alignment: root.center ? center : stretch;
+
+        @children
+    }
+}
