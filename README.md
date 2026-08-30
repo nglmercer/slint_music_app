@@ -1,89 +1,94 @@
 # Slint Music Player
 
-A small desktop music player built with Bun, TypeScript, Slint, and
-`miniaudio_node`. The audio backend remains deliberately simple while the UI
-is organized into reusable Slint components and routed views.
+A desktop music player built with Rust and Slint. Rust owns the production
+runtime: audio playback, persistence, scanning, artwork, settings, and
+concurrency. The Slint files remain the shared UI layer.
 
 ## Features
 
 - Play, pause, seek, volume, mute, shuffle, and repeat one/all/off.
-- Persistent playlist and playback position.
-- Folder scanning with embedded cover-art extraction.
-- Responsive player and queue layout for small and large windows.
-- Virtualized playlist/search lists and bounded artwork thumbnails.
+- Persistent playlist, playback position, settings, and legacy `data/` migration.
+- Recursive folder scanning with embedded cover-art extraction and caching.
+- Responsive player, queue, search, settings, dialogs, and accessible controls.
 - English, Spanish, and system language options through Slint `@tr()`.
 - Purple, pink, and green semantic accent themes.
-- Keyboard-focusable controls, accessible labels, dialogs, and track menus.
 
 ## Requirements
 
-- Bun 1.4.0 or newer.
+- Rust 1.92 or newer.
 - A desktop target supported by Slint 1.17.1.
-- Native runtime support for `miniaudio_node` and the bundled RFD folder picker.
+- An available system audio output for playback.
 
 ## Install and run
 
 ```bash
-bun install
+cargo run --release
+```
+
+The equivalent package command is:
+
+```bash
 bun run start
 ```
 
-For development:
+## UI preview
+
+Bun/TypeScript is intentionally limited to a design-only preview. The package
+script runs that preview with Node's TypeScript support so Slint's NAPI module
+has a compatible host. It loads the Slint window without storage, scanning,
+audio, or production callbacks, which makes quick component styling and live
+editing convenient:
 
 ```bash
-bun run dev
+bun install
+bun run preview
+bun run preview:watch
 ```
+
+The preview is not an alternate application runtime.
 
 ## Verification
 
 ```bash
-bun run check
-bun run translations:compile
+cargo fmt --check
+cargo check
+cargo test
+bun run typecheck
 ```
 
-`bun run check` runs the TypeScript compiler and the Bun test suite. The CI
-workflow performs the same checks after a frozen-lockfile install.
+The checked-in `.mo` catalogs are loaded by the Rust binary.
 
 ## Translations
 
 Translatable UI text is marked with Slint's native `@tr()` macro. Source and
-Spanish translations live under `translations/`; the compile script writes the
-runtime `.mo` catalogs expected by `slint.initTranslations()`.
-
-```bash
-bun run translations:extract
-bun run translations:compile
-```
-
-The selected language is stored in app settings and is applied before the UI
-loads on the next launch. The native folder picker receives its translated
-title from the Slint callback.
+compiled Spanish/English catalogs live under `translations/`. The selected
+language is persisted and applied on the next launch.
 
 ## User data
 
-Application state is stored in the platform user-data directory rather than
-the installation directory:
+Application state is stored in the platform user-data directory:
 
 - Windows: `%APPDATA%/SlintMusicPlayer/`
 - macOS: `~/Library/Application Support/SlintMusicPlayer/`
 - Linux: `$XDG_DATA_HOME/slint-music-player/`, or `~/.local/share/slint-music-player/`
 
-The first launch migrates existing JSON state from the old repository-local
-`data/` directory without overwriting newer user data.
+On first launch, JSON state from the old repository-local `data/` directory is
+copied only when the destination does not already contain that key.
 
 ## Project structure
 
 ```text
 src/
-├── app/                  bootstrap and application settings
-├── audio/                playback engine, state migration, shuffle logic
-├── files/                scanning, storage, and cover-art cache
-├── rfd/                  generated native folder-picker binding
-├── ui/
-│   ├── globals/          semantic theme and application/player state
-│   ├── components/       reusable controls, dialogs, player, and playlist UI
-│   └── views/            settings and library views
-└── utils/                Slint image decoding helpers
+├── main.rs                 Rust production entrypoint
+├── app.rs                  Slint controller, workers, persistence wiring
+├── playlist.rs             Rodio playback and transition state machine
+├── scanner.rs              Audio discovery and metadata
+├── cover_art.rs            Artwork extraction and cache safety
+├── storage.rs              Platform data paths and migration
+├── player_state.rs         Persisted playback-state normalization
+├── settings.rs             Preferences and semantic theme application
+├── ui/                     Slint globals, components, and views
+└── preview/index.ts        Design-only Bun/TypeScript preview
 ```
 
 ## Known limitations
@@ -92,5 +97,3 @@ src/
   library surface.
 - Language changes are persisted immediately and fully initialize on the next
   launch; native locale behavior can vary by operating system.
-- The RFD and miniaudio native binaries must be available for the target
-  platform when packaging.

@@ -1,25 +1,21 @@
 {
-  "name": "musicapp",
-  "module": "src/index.ts",
+  "name": "slint-music-player-preview",
+  "module": "src/preview/index.ts",
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "bun run src/index.ts",
-    "dev": "bun --watch src/index.ts",
+    "start": "cargo run --release",
+    "dev": "cargo run",
+    "preview": "node src/preview/index.ts",
+    "preview:watch": "node --watch src/preview/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test",
-    "check": "bun run typecheck && bun test",
-    "translations:extract": "bun run scripts/extract-translations.ts",
-    "translations:compile": "bun run scripts/compile-translations.ts"
+    "check": "cargo fmt --check && cargo check && cargo test && bun run typecheck"
   },
   "devDependencies": {
     "@types/bun": "1.4.0",
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "miniaudio_node": "^1.6.3",
-    "music-metadata": "^11.15.0",
-    "sharp": "^0.35.3",
     "slint-ui": "^1.17.1"
   }
 }
