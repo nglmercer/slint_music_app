@@ -12,9 +12,21 @@ import { ConfirmDialog } from "./components/dialogs/ConfirmDialog.slint";
 import { TrackMenu } from "./components/dialogs/TrackMenu.slint";
 
 export component AppShell {
+    // The responsive breakpoints below read `root.width`, so the shell must not
+    // report size constraints derived from its own children: that would let the
+    // window size depend on the breakpoints and the breakpoints on the window
+    // size. Pinning the constraints here breaks that cycle for the whole tree.
+    min-width: 480px;
+    min-height: 640px;
+    preferred-width: 1280px;
+    preferred-height: 840px;
+    max-width: 100000px;
+    max-height: 100000px;
+
     property <bool> narrow-layout: root.width < 700px;
     property <bool> medium-layout: root.width >= 700px && root.width < 1200px;
     property <bool> wide-layout: root.width >= 1200px;
+    property <length> player-width: root.wide-layout ? root.width - Theme.sidebar-width : root.width;
     property <bool> confirm-clear-visible: false;
     property <int> menu-index: -1;
 
@@ -24,6 +36,7 @@ export component AppShell {
         spacing: 0px;
         AppHeader {
             current-view: AppState.current-view;
+            compact: root.narrow-layout;
             navigate(view) => { AppState.change-view(view); }
             add-song(title) => { PlayerState.add-song(title); }
         }
@@ -67,33 +80,38 @@ export component AppShell {
             vertical-stretch: 1;
             background: Theme.background;
 
-            if AppState.current-view == AppView.player : Rectangle {
+            // A horizontal split keeps the player and the sidebar from
+            // overlapping instead of hand-computing offsets.
+            if AppState.current-view == AppView.player : HorizontalLayout {
                 width: 100%;
                 height: 100%;
+                spacing: 0px;
+
                 PlayerView {
-                    width: root.wide-layout
-                        ? parent.width - Theme.sidebar-width
-                        : parent.width;
-                    height: 100%;
+                    horizontal-stretch: 1;
+                    available-width: root.player-width;
                     compact-layout: !root.wide-layout;
                     show-queue => { AppState.change-view(AppView.playlist); }
                 }
+
                 if root.wide-layout : Rectangle {
-                    x: parent.width - Theme.sidebar-width;
                     width: Theme.sidebar-width;
-                    height: 100%;
+                    horizontal-stretch: 0;
                     background: Theme.surface-soft;
-                    border-width: 1px;
-                    border-color: Theme.border;
+
                     Playlist {
                         width: 100%;
                         height: 100%;
                         show-header: true;
+                        flat: true;
                         song-selected(index) => { PlayerState.select-track(index); }
                         add-song(title) => { PlayerState.add-song(title); }
                         clear-playlist => { root.confirm-clear-visible = true; }
                         track-options(index) => { root.menu-index = index; }
                     }
+
+                    // Single separator instead of a full box border.
+                    Rectangle { x: 0; width: 1px; height: 100%; background: Theme.border; }
                 }
             }
 
@@ -107,9 +125,9 @@ export component AppShell {
                 padding-bottom: Theme.spacing-xl;
 
                 Playlist {
-                    width: 100%;
+                    // `width: 100%` would win over `max-width`, so clamp here.
+                    width: min(parent.width - 2 * (root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl), Theme.content-wide-width);
                     height: 100%;
-                    max-width: Theme.content-wide-width;
                     song-selected(index) => { PlayerState.select-track(index); }
                     add-song(title) => { PlayerState.add-song(title); }
                     clear-playlist => { root.confirm-clear-visible = true; }

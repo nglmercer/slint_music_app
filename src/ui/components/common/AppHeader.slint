@@ -4,16 +4,28 @@ import { IconButton, ButtonVariant } from "./../controls/IconButton.slint";
 
 export component AppHeader {
     in property <AppView> current-view: AppState.current-view;
-    property <bool> compact: root.width < 680px;
+    // Provided by the shell. Deriving it from `root.width` here would make the
+    // header's size constraints depend on its own width - a binding loop.
+    in property <bool> compact: false;
     callback navigate(AppView);
     callback add-song(string);
 
+    min-height: Theme.header-height;
+    max-height: Theme.header-height;
+    vertical-stretch: 0;
+
     Rectangle {
         width: 100%;
-        height: Theme.header-height;
+        height: 100%;
         background: Theme.background.with-alpha(0.94);
-        border-width: 1px;
-        border-color: Theme.border;
+
+        // Bottom divider only; a full border boxed the header in.
+        Rectangle {
+            y: parent.height - 1px;
+            width: 100%;
+            height: 1px;
+            background: Theme.border;
+        }
 
         HorizontalLayout {
             width: 100%;
@@ -23,20 +35,20 @@ export component AppHeader {
             spacing: Theme.spacing-sm;
             alignment: space-between;
 
-        HorizontalLayout {
-            spacing: Theme.spacing-sm;
-            alignment: center;
+            HorizontalLayout {
+                spacing: Theme.spacing-sm;
+                alignment: center;
 
-            IconButton {
-                icon: "logo";
-                size: 42px;
-                icon-size: 23px;
-                variant: ButtonVariant.secondary;
-                tooltip: @tr("Player");
-                accessible-label: @tr("Player");
-                active: root.current-view == AppView.player;
-                clicked => { root.navigate(AppView.player); }
-            }
+                IconButton {
+                    icon: "logo";
+                    size: 42px;
+                    icon-size: 23px;
+                    variant: ButtonVariant.secondary;
+                    tooltip: @tr("Player");
+                    accessible-label: @tr("Player");
+                    active: root.current-view == AppView.player;
+                    clicked => { root.navigate(AppView.player); }
+                }
 
                 if !root.compact : Text {
                     text: @tr("Music Player");
@@ -45,61 +57,62 @@ export component AppHeader {
                     font-weight: 800;
                     letter-spacing: 1.4px;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
-        }
+            }
 
             HorizontalLayout {
                 spacing: 2px;
                 alignment: end;
 
-            IconButton {
-                icon: "queue";
-                size: 38px;
-                icon-size: 19px;
-                tooltip: @tr("Playlist");
-                accessible-label: @tr("Playlist");
-                active: root.current-view == AppView.playlist;
-                clicked => { root.navigate(AppView.playlist); }
-            }
+                IconButton {
+                    icon: "queue";
+                    size: 38px;
+                    icon-size: 19px;
+                    tooltip: @tr("Playlist");
+                    accessible-label: @tr("Playlist");
+                    active: root.current-view == AppView.playlist;
+                    clicked => { root.navigate(AppView.playlist); }
+                }
 
-            IconButton {
-                icon: "library";
-                size: 38px;
-                icon-size: 19px;
-                tooltip: @tr("Library");
-                accessible-label: @tr("Library");
-                active: root.current-view == AppView.library;
-                clicked => { root.navigate(AppView.library); }
-            }
+                IconButton {
+                    icon: "library";
+                    size: 38px;
+                    icon-size: 19px;
+                    tooltip: @tr("Library");
+                    accessible-label: @tr("Library");
+                    active: root.current-view == AppView.library;
+                    clicked => { root.navigate(AppView.library); }
+                }
 
-            IconButton {
-                icon: "search";
-                size: 38px;
-                icon-size: 19px;
-                tooltip: @tr("Search");
-                accessible-label: @tr("Search");
-                active: root.current-view == AppView.search;
-                clicked => { root.navigate(AppView.search); }
-            }
+                IconButton {
+                    icon: "search";
+                    size: 38px;
+                    icon-size: 19px;
+                    tooltip: @tr("Search");
+                    accessible-label: @tr("Search");
+                    active: root.current-view == AppView.search;
+                    clicked => { root.navigate(AppView.search); }
+                }
 
-            IconButton {
-                icon: "folder-plus";
-                size: 38px;
-                icon-size: 19px;
-                tooltip: @tr("Add music");
-                accessible-label: @tr("Add music");
-                clicked => { root.add-song(@tr("Select a Folder")); }
-            }
+                IconButton {
+                    icon: "folder-plus";
+                    size: 38px;
+                    icon-size: 19px;
+                    tooltip: @tr("Add music");
+                    accessible-label: @tr("Add music");
+                    clicked => { root.add-song(@tr("Select a Folder")); }
+                }
 
-            IconButton {
-                icon: "settings";
-                size: 38px;
-                icon-size: 19px;
-                tooltip: @tr("Settings");
-                accessible-label: @tr("Settings");
-                active: root.current-view == AppView.settings;
-                clicked => { root.navigate(AppView.settings); }
-            }
+                IconButton {
+                    icon: "settings";
+                    size: 38px;
+                    icon-size: 19px;
+                    tooltip: @tr("Settings");
+                    accessible-label: @tr("Settings");
+                    active: root.current-view == AppView.settings;
+                    clicked => { root.navigate(AppView.settings); }
+                }
             }
         }
     }

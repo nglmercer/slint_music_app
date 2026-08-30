@@ -16,9 +16,8 @@ export component SettingsView {
         alignment: center;
 
         VerticalLayout {
-            width: 100%;
+            width: min(parent.width - 2 * (root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl), 820px);
             height: 100%;
-            max-width: 820px;
             padding-top: Theme.spacing-xl;
             padding-bottom: Theme.spacing-xl;
             spacing: Theme.spacing-md;

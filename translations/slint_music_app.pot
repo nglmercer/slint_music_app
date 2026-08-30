@@ -1,221 +1,334 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "A simple desktop music player built with Slint."
-msgstr ""
-
-msgid "About"
-msgstr ""
-
-msgid "Accent color"
-msgstr ""
-
-msgid "Add Music"
-msgstr ""
-
-msgid "Add a music folder to get started"
-msgstr ""
-
-msgid "Add music"
-msgstr ""
-
-msgid "Appearance"
-msgstr ""
-
-msgid "Are you sure?"
-msgstr ""
-
-msgid "Back"
-msgstr ""
-
-msgid "Cancel"
-msgstr ""
-
-msgid "Choose the language used by the interface"
-msgstr ""
-
-msgid "Clear Playlist"
-msgstr ""
-
-msgid "Clear playlist"
-msgstr ""
-
-msgid "Clear playlist?"
-msgstr ""
-
-msgid "Clear search"
-msgstr ""
-
-msgid "Close"
-msgstr ""
-
-msgid "Confirm"
-msgstr ""
-
-msgid "Dismiss"
-msgstr ""
-
-msgid "English"
-msgstr ""
-
-msgid "Find songs, artists, and albums"
-msgstr ""
-
-msgid "Green"
-msgstr ""
-
-msgid "Language"
-msgstr ""
-
-msgid "Library"
-msgstr ""
-
-msgid "Looking through your music"
-msgstr ""
-
-msgid "Music Player"
-msgstr ""
-
-msgid "Mute"
-msgstr ""
-
-msgid "Next"
-msgstr ""
-
-msgid "No results found"
-msgstr ""
-
-msgid "No songs in playlist"
-msgstr ""
-
-msgid "No track selected"
-msgstr ""
-
+msgctxt "AlbumArt"
 msgid "Pause"
 msgstr ""
 
-msgid "Pink"
-msgstr ""
-
+msgctxt "AlbumArt"
 msgid "Play"
 msgstr ""
 
+msgctxt "AppHeader"
+msgid "Add music"
+msgstr ""
+
+msgctxt "AppHeader"
+msgid "Library"
+msgstr ""
+
+msgctxt "AppHeader"
+msgid "Music Player"
+msgstr ""
+
+msgctxt "AppHeader"
 msgid "Player"
 msgstr ""
 
+msgctxt "AppHeader"
 msgid "Playlist"
 msgstr ""
 
-msgid "Previous"
-msgstr ""
-
-msgid "Progress"
-msgstr ""
-
-msgid "Purple"
-msgstr ""
-
-msgid "Remove from playlist"
-msgstr ""
-
-msgid "Repeat all"
-msgstr ""
-
-msgid "Repeat off"
-msgstr ""
-
-msgid "Repeat one"
-msgstr ""
-
-msgid "Results"
-msgstr ""
-
-msgid "Scanning music…"
-msgstr ""
-
+msgctxt "AppHeader"
 msgid "Search"
 msgstr ""
 
-msgid "Search songs, artists, or albums"
-msgstr ""
-
-msgid "Search your music"
-msgstr ""
-
-msgid "Searching"
-msgstr ""
-
+msgctxt "AppHeader"
 msgid "Select a Folder"
 msgstr ""
 
+msgctxt "AppHeader"
 msgid "Settings"
 msgstr ""
 
-msgid "Show playlist"
+msgctxt "AppShell"
+msgid "Clear Playlist"
 msgstr ""
 
-msgid "Shuffle off"
+msgctxt "AppShell"
+msgid "Clear playlist?"
 msgstr ""
 
-msgid "Shuffle on"
+msgctxt "AppShell"
+msgid "Dismiss"
 msgstr ""
 
-msgid "Slint Music Player"
+msgctxt "AppShell"
+msgid "Scanning music…"
 msgstr ""
 
-msgid "Spanish"
-msgstr ""
-
-msgid "System"
-msgstr ""
-
+msgctxt "AppShell"
 msgid "This will remove all songs from the current playlist. Your music files will not be deleted."
 msgstr ""
 
-msgid "Track options"
-msgstr ""
-
-msgid "Track options for"
-msgstr ""
-
-msgid "Try a different search"
-msgstr ""
-
+msgctxt "AppShell"
 msgid "Unable to clear the playlist"
 msgstr ""
 
+msgctxt "AppShell"
 msgid "Unable to open or scan that folder"
 msgstr ""
 
+msgctxt "AppShell"
 msgid "Unable to play the next track"
 msgstr ""
 
+msgctxt "AppShell"
 msgid "Unable to play the previous track"
 msgstr ""
 
+msgctxt "AppShell"
 msgid "Unable to play this track"
 msgstr ""
 
+msgctxt "AppShell"
 msgid "Unable to remove this track"
 msgstr ""
 
+msgctxt "AppShell"
 msgid "Unable to select this track"
 msgstr ""
 
-msgid "Unknown Album"
-msgstr ""
-
-msgid "Unknown Artist"
-msgstr ""
-
+msgctxt "AppShell"
 msgid "Unknown Title"
 msgstr ""
 
+msgctxt "ConfirmDialog"
+msgid "Are you sure?"
+msgstr ""
+
+msgctxt "ConfirmDialog"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "ConfirmDialog"
+msgid "Confirm"
+msgstr ""
+
+msgctxt "LanguageSelector"
+msgid "English"
+msgstr ""
+
+msgctxt "LanguageSelector"
+msgid "Spanish"
+msgstr ""
+
+msgctxt "LanguageSelector"
+msgid "System"
+msgstr ""
+
+msgctxt "LibraryView"
+msgid "Library"
+msgstr ""
+
+msgctxt "LibraryView"
+msgid "Your full music library will appear here."
+msgstr ""
+
+msgctxt "MainWindow"
+msgid "Slint Music Player"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Next"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Pause"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Play"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Previous"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Repeat all"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Repeat off"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Repeat one"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Shuffle off"
+msgstr ""
+
+msgctxt "PlaybackControls"
+msgid "Shuffle on"
+msgstr ""
+
+msgctxt "PlayerView"
+msgid "Show playlist"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "Add Music"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "Add a music folder to get started"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "Add music"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "Clear playlist"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "No songs in playlist"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "Playlist"
+msgstr ""
+
+msgctxt "Playlist"
+msgid "Select a Folder"
+msgstr ""
+
+msgctxt "ProgressBar"
+msgid "Progress"
+msgstr ""
+
+msgctxt "SearchField"
+msgid "Clear search"
+msgstr ""
+
+msgctxt "SearchField"
+msgid "Search songs, artists, or albums"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "Find songs, artists, and albums"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "Looking through your music"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "No results found"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "Results"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "Search your music"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "Searching"
+msgstr ""
+
+msgctxt "SearchView"
+msgid "Try a different search"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "A simple desktop music player built with Slint."
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "About"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "Accent color"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "Appearance"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "Back"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "Choose the language used by the interface"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "Language"
+msgstr ""
+
+msgctxt "SettingsView"
+msgid "Settings"
+msgstr ""
+
+msgctxt "SongItem"
+msgid "Track options"
+msgstr ""
+
+msgctxt "SongItem"
+msgid "Track options for"
+msgstr ""
+
+msgctxt "SongItem"
+msgid "Unknown Artist"
+msgstr ""
+
+msgctxt "SongItem"
+msgid "Unknown Title"
+msgstr ""
+
+msgctxt "ThemeSelector"
+msgid "Green"
+msgstr ""
+
+msgctxt "ThemeSelector"
+msgid "Pink"
+msgstr ""
+
+msgctxt "ThemeSelector"
+msgid "Purple"
+msgstr ""
+
+msgctxt "TrackInfo"
+msgid "No track selected"
+msgstr ""
+
+msgctxt "TrackInfo"
+msgid "Unknown Album"
+msgstr ""
+
+msgctxt "TrackInfo"
+msgid "Unknown Artist"
+msgstr ""
+
+msgctxt "TrackMenu"
+msgid "Close"
+msgstr ""
+
+msgctxt "TrackMenu"
+msgid "Play"
+msgstr ""
+
+msgctxt "TrackMenu"
+msgid "Remove from playlist"
+msgstr ""
+
+msgctxt "VolumeControl"
+msgid "Mute"
+msgstr ""
+
+msgctxt "VolumeControl"
 msgid "Unmute"
 msgstr ""
 
+msgctxt "VolumeControl"
 msgid "Volume"
-msgstr ""
-
-msgid "Your full music library will appear here."
 msgstr ""

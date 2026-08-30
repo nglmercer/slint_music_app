@@ -67,10 +67,14 @@ impl JsonStorage {
         }
     }
 
+    /// Part of the storage API surface; not used by the current UI flows.
+    #[allow(dead_code)]
     pub fn has(&self, key: &str) -> bool {
         self.path_for(key).is_file()
     }
 
+    /// Part of the storage API surface; not used by the current UI flows.
+    #[allow(dead_code)]
     pub fn clear(&self) -> Result<(), StorageError> {
         match fs::remove_dir_all(&self.storage_dir) {
             Ok(()) => Ok(()),

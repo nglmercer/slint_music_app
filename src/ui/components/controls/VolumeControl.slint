@@ -19,7 +19,11 @@ export component VolumeControl {
     property <bool> is-seeking: false;
     property <float> display-volume: root.is-muted ? 0 : root.volume;
     
-    width: root.show-slider ? 40px + root.slider-width + 40px : 40px;
+    // Button + spacing + slider + spacing + percentage label. Leaving the
+    // spacing out made the inner layout overflow its own bounds.
+    width: root.show-slider
+        ? 40px + Theme.spacing-sm + root.slider-width + Theme.spacing-sm + 40px
+        : 40px;
     height: 44px;
     
     HorizontalLayout {
@@ -142,6 +146,8 @@ export component VolumeControl {
             font-size: Theme.font-xs;
             font-weight: 600;
             color: Theme.text-muted;
+            vertical-alignment: center;
+            horizontal-alignment: right;
             min-width: 40px;
         }
     }

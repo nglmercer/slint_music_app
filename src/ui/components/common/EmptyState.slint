@@ -41,8 +41,7 @@ export component EmptyState {
 
         if root.description != "" : Text {
             text: root.description;
-            width: 100%;
-            max-width: 380px;
+            width: min(parent.width - 2 * Theme.spacing-xl, 380px);
             color: Theme.text-secondary;
             font-size: Theme.font-md;
             horizontal-alignment: center;

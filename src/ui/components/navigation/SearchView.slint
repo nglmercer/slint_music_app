@@ -22,9 +22,8 @@ export component SearchView {
         alignment: center;
 
         VerticalLayout {
-            width: 100%;
+            width: min(parent.width - 2 * (root.narrow-layout ? Theme.spacing-md : Theme.spacing-xl), Theme.content-wide-width);
             height: 100%;
-            max-width: Theme.content-wide-width;
             spacing: Theme.spacing-md;
             padding-top: Theme.spacing-xl;
             padding-bottom: Theme.spacing-lg;

@@ -12,6 +12,9 @@ export component TrackInfo {
     callback artist-clicked();
 
     VerticalLayout {
+        // Without an explicit width the texts take their natural size and the
+        // `elide` overflow never kicks in.
+        width: 100%;
         spacing: 6px;
         alignment: center;
 

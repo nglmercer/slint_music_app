@@ -33,10 +33,15 @@ export component IconButton {
         root.hovered ? Theme.surface-hover :
         root.variant == ButtonVariant.secondary ? Theme.surface-raised : transparent;
 
+    // Pinned to the icon size so a surrounding layout cannot stretch the
+    // button, and the visual stays centred if it does get extra room.
     min-width: root.size;
     min-height: root.size;
+    max-width: root.size;
+    max-height: root.size;
 
     Rectangle {
+        x: (parent.width - self.width) / 2;
         width: root.size;
         height: root.size;
         border-radius: root.size / 2;
@@ -75,7 +80,7 @@ export component IconButton {
             }
         }
 
-        y: root.pressed ? 1px : 0px;
+        y: (parent.height - self.height) / 2 + (root.pressed ? 1px : 0px);
         animate y { duration: 100ms; easing: ease-out; }
     }
 
