@@ -373,7 +373,8 @@ fn setup_player_callbacks(controller: &AppController, window: &MainWindow) {
         let weak_window = window.as_weak();
         state.on_next_track(move || {
             if let Some(window) = weak_window.upgrade() {
-                match controller.playlist.borrow_mut().next_track() {
+                let result = controller.playlist.borrow_mut().next_track();
+                match result {
                     Ok(events) => {
                         apply_playback_events(&controller, &window, events);
                         persist_player_state(&controller, &window);
@@ -391,7 +392,8 @@ fn setup_player_callbacks(controller: &AppController, window: &MainWindow) {
         let weak_window = window.as_weak();
         state.on_previous_track(move || {
             if let Some(window) = weak_window.upgrade() {
-                match controller.playlist.borrow_mut().previous_track() {
+                let result = controller.playlist.borrow_mut().previous_track();
+                match result {
                     Ok(events) => {
                         apply_playback_events(&controller, &window, events);
                         persist_player_state(&controller, &window);
@@ -761,7 +763,8 @@ fn start_playback(controller: &AppController, window: &MainWindow) {
     } else {
         Some(state.get_current_time().max(0) as u64)
     };
-    match controller.playlist.borrow_mut().resume(seek) {
+    let result = controller.playlist.borrow_mut().resume(seek);
+    match result {
         Ok(events) => {
             apply_playback_events(controller, window, events);
             state.set_is_playing(controller.playlist.borrow().is_playing());
