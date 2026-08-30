@@ -33,6 +33,8 @@ export component TrackMenu {
                 border-radius: Theme.radius-sm;
                 Text { text: @tr("Play"); color: Theme.text; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
                 play-touch := FocusScope {
+                    width: 100%;
+                    height: 100%;
                     focus-on-tab-navigation: true;
                     accessible-role: button;
                     accessible-label: @tr("Play");
@@ -41,7 +43,7 @@ export component TrackMenu {
                         if event.text == "Escape" { root.dismissed(); return accept; }
                         return reject;
                     }
-                    play-input := TouchArea { clicked => { root.play(); } }
+                    play-input := TouchArea { width: 100%; height: 100%; clicked => { root.play(); } }
                 }
             }
             Rectangle {
@@ -50,6 +52,8 @@ export component TrackMenu {
                 border-radius: Theme.radius-sm;
                 Text { text: @tr("Remove from playlist"); color: Theme.error; font-size: Theme.font-md; vertical-alignment: center; x: Theme.spacing-md; }
                 remove-touch := FocusScope {
+                    width: 100%;
+                    height: 100%;
                     focus-on-tab-navigation: true;
                     accessible-role: button;
                     accessible-label: @tr("Remove from playlist");
@@ -58,7 +62,7 @@ export component TrackMenu {
                         if event.text == "Escape" { root.dismissed(); return accept; }
                         return reject;
                     }
-                    remove-input := TouchArea { clicked => { root.remove(); } }
+                    remove-input := TouchArea { width: 100%; height: 100%; clicked => { root.remove(); } }
                 }
             }
         }

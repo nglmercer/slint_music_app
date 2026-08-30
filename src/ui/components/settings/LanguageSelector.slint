@@ -23,11 +23,13 @@ export component LanguageSelector {
             Text { text: @tr("System"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
             if selected == Language.system : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
             system-touch := FocusScope {
+                width: 100%;
+                height: 100%;
                 focus-on-tab-navigation: true;
                 accessible-role: radio-button;
                 accessible-label: @tr("System");
                 key-pressed(event) => { if event.text == " " || event.text == "\n" { root.language-selected(Language.system); return accept; } return reject; }
-                system-input := TouchArea { clicked => { root.language-selected(Language.system); } }
+                system-input := TouchArea { width: 100%; height: 100%; clicked => { root.language-selected(Language.system); } }
             }
         }
 
@@ -43,11 +45,13 @@ export component LanguageSelector {
             Text { text: @tr("English"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
             if selected == Language.en : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
             english-touch := FocusScope {
+                width: 100%;
+                height: 100%;
                 focus-on-tab-navigation: true;
                 accessible-role: radio-button;
                 accessible-label: @tr("English");
                 key-pressed(event) => { if event.text == " " || event.text == "\n" { root.language-selected(Language.en); return accept; } return reject; }
-                english-input := TouchArea { clicked => { root.language-selected(Language.en); } }
+                english-input := TouchArea { width: 100%; height: 100%; clicked => { root.language-selected(Language.en); } }
             }
         }
 
@@ -63,11 +67,13 @@ export component LanguageSelector {
             Text { text: @tr("Spanish"); color: Theme.text; font-size: Theme.font-sm; horizontal-alignment: center; vertical-alignment: center; }
             if selected == Language.es : SvgIcon { icon: "check"; size: 14px; color: Theme.accent; x: parent.width - 22px; y: (parent.height - self.height) / 2; }
             spanish-touch := FocusScope {
+                width: 100%;
+                height: 100%;
                 focus-on-tab-navigation: true;
                 accessible-role: radio-button;
                 accessible-label: @tr("Spanish");
                 key-pressed(event) => { if event.text == " " || event.text == "\n" { root.language-selected(Language.es); return accept; } return reject; }
-                spanish-input := TouchArea { clicked => { root.language-selected(Language.es); } }
+                spanish-input := TouchArea { width: 100%; height: 100%; clicked => { root.language-selected(Language.es); } }
             }
         }
     }

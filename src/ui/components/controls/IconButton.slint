@@ -32,7 +32,7 @@ export component IconButton {
 
     accessible-role: button;
 
-    property <bool> hovered: touch.has-hover;
+    out property <bool> hovered: touch.has-hover;
     property <bool> pressed: touch.pressed;
     property <color> foreground: root.disabled ? Theme.text-disabled :
         root.variant == ButtonVariant.primary ? Theme.on-accent :
@@ -89,6 +89,8 @@ export component IconButton {
         }
 
         focus-scope := FocusScope {
+            width: 100%;
+            height: 100%;
             enabled: !root.disabled;
             accessible-role: button;
             accessible-label: root.accessible-label != "" ? root.accessible-label : root.tooltip;
@@ -102,6 +104,8 @@ export component IconButton {
             }
 
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 enabled: !root.disabled;
                 clicked => { root.clicked(); }
             }

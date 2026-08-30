@@ -17,8 +17,6 @@ export component SongItem {
     callback clicked();
     callback options-clicked();
 
-    property <bool> hovered: row-input.has-hover;
-
     width: 100%;
     min-height: 76px;
 
@@ -31,28 +29,11 @@ export component SongItem {
     Rectangle {
         width: 100%;
         height: 100%;
-        background: root.is-selected ? Theme.selection : root.hovered ? Theme.surface-raised : transparent;
+        background: root.is-selected ? Theme.selection : left-input.has-hover ? Theme.surface-raised : transparent;
         border-radius: Theme.radius-md;
-        border-width: row-touch.has-focus ? 2px : root.is-selected ? 1px : 0px;
-        border-color: row-touch.has-focus ? Theme.focus-ring : Theme.accent.with-alpha(0.25);
+        border-width: left-touch.has-focus ? 2px : root.is-selected ? 1px : 0px;
+        border-color: left-touch.has-focus ? Theme.focus-ring : Theme.accent.with-alpha(0.25);
         animate background { duration: 120ms; }
-
-        row-touch := FocusScope {
-            focus-on-tab-navigation: true;
-            accessible-role: list-item;
-            accessible-label: (root.title == "" ? @tr("Unknown Title") : root.title) + ", " + (root.artist == "" ? @tr("Unknown Artist") : root.artist);
-            key-pressed(event) => {
-                if event.text == " " || event.text == "\n" {
-                    root.clicked();
-                    return accept;
-                }
-                return reject;
-            }
-
-            row-input := TouchArea {
-                clicked => { root.clicked(); }
-            }
-        }
 
         HorizontalLayout {
             width: 100%;
@@ -64,63 +45,96 @@ export component SongItem {
             spacing: 12px;
             alignment: stretch;
 
-            Rectangle {
-                width: 22px;
-                if root.is-playing : SvgIcon { icon: "music"; size: 16px; color: Theme.accent; }
-                if !root.is-playing && root.show-index : Text {
-                    text: root.index + 1;
-                    color: Theme.text-muted;
-                    font-size: Theme.font-sm;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-
-            if root.show-album-art : Rectangle {
-                width: 52px;
-                height: 52px;
-                background: Theme.surface-raised;
-                border-radius: 10px;
-                border-width: 1px;
-                border-color: Theme.border;
-                clip: true;
-                if root.cover-image.width > 0 && root.cover-image.height > 0 : Image {
+            // Left clickable area (index, art, text, duration)
+            left-area := Rectangle {
+                horizontal-stretch: 1;
+                // Ensure the touch area fills the left region only
+                left-touch := FocusScope {
                     width: 100%;
                     height: 100%;
-                    source: root.cover-image;
-                    image-fit: cover;
-                }
-                if root.cover-image.width <= 0 || root.cover-image.height <= 0 : SvgIcon {
-                    icon: "music";
-                    size: 22px;
-                    color: Theme.text-muted;
-                }
-            }
+                    focus-on-tab-navigation: true;
+                    accessible-role: list-item;
+                    accessible-label: (root.title == "" ? @tr("Unknown Title") : root.title) + ", " + (root.artist == "" ? @tr("Unknown Artist") : root.artist);
+                    key-pressed(event) => {
+                        if event.text == " " || event.text == "\n" {
+                            root.clicked();
+                            return accept;
+                        }
+                        return reject;
+                    }
 
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 3px;
-                Text {
-                    text: root.title == "" ? @tr("Unknown Title") : root.title;
-                    color: root.is-playing ? Theme.accent : Theme.text;
-                    font-size: Theme.font-md;
-                    font-weight: root.is-playing ? 700 : 550;
-                    overflow: elide;
+                    left-input := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        clicked => { root.clicked(); }
+                    }
                 }
-                Text {
-                    text: root.artist == "" ? @tr("Unknown Artist") : root.artist;
-                    color: Theme.text-secondary;
-                    font-size: Theme.font-sm;
-                    overflow: elide;
-                }
-            }
 
-            Text {
-                text: root.format-duration(root.duration);
-                color: Theme.text-muted;
-                font-size: Theme.font-sm;
-                min-width: 42px;
-                horizontal-alignment: right;
+                HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    spacing: 12px;
+                    alignment: stretch;
+
+                    Rectangle {
+                        width: 22px;
+                        if root.is-playing : SvgIcon { icon: "music"; size: 16px; color: Theme.accent; }
+                        if !root.is-playing && root.show-index : Text {
+                            text: root.index + 1;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-sm;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    if root.show-album-art : Rectangle {
+                        width: 52px;
+                        height: 52px;
+                        background: Theme.surface-raised;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        clip: true;
+                        if root.cover-image.width > 0 && root.cover-image.height > 0 : Image {
+                            width: 100%;
+                            height: 100%;
+                            source: root.cover-image;
+                            image-fit: cover;
+                        }
+                        if root.cover-image.width <= 0 || root.cover-image.height <= 0 : SvgIcon {
+                            icon: "music";
+                            size: 22px;
+                            color: Theme.text-muted;
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        Text {
+                            text: root.title == "" ? @tr("Unknown Title") : root.title;
+                            color: root.is-playing ? Theme.accent : Theme.text;
+                            font-size: Theme.font-md;
+                            font-weight: root.is-playing ? 700 : 550;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.artist == "" ? @tr("Unknown Artist") : root.artist;
+                            color: Theme.text-secondary;
+                            font-size: Theme.font-sm;
+                            overflow: elide;
+                        }
+                    }
+
+                    Text {
+                        text: root.format-duration(root.duration);
+                        color: Theme.text-muted;
+                        font-size: Theme.font-sm;
+                        min-width: 42px;
+                        horizontal-alignment: right;
+                    }
+                }
             }
 
             if root.show-options : IconButton {
